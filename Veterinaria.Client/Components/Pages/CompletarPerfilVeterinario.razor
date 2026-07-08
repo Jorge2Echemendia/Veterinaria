@@ -1,0 +1,143 @@
+@page "/completar-perfil/{Id:int}"
+@inject IVeterinariaServiceApi VeterinarioService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Completar Perfil - Veterinaria</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudPaper Elevation="2" Class="pa-8" Style="border-radius: 12px;">
+        <MudText Typo="Typo.h5" Class="mb-2" Color="Color.Primary">
+            Completa tu perfil de veterinario
+        </MudText>
+        <MudText Typo="Typo.body2" Class="mb-6">
+            Antes de continuar, selecciona tu especialidad
+        </MudText>
+
+        @if (isLoading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+        }
+
+        <MudForm @ref="form" @bind-IsValid="isValid">
+            <MudSelect T="string" @bind-Value="especialidad"
+                       Label="Especialidad"
+                       Variant="Variant.Outlined"
+                       Required="true"
+                       RequiredError="Debes seleccionar una especialidad"
+                       Class="mb-6">
+                <MudSelectItem T="string" Value="@("Medicina General")">Medicina General</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Dermatología")">Dermatología</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Cardiología")">Cardiología</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Oftalmología")">Oftalmología</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Odontología")">Odontología</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Neurología")">Neurología</MudSelectItem>
+            </MudSelect>
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Disabled="@(!isValid || isSaving)"
+                       OnClick="Guardar">
+                @if (isSaving)
+                {
+                    <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                }
+                Guardar y continuar
+            </MudButton>
+
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Default"
+                       FullWidth="true"
+                       Class="mt-2"
+                       OnClick="Omitir">
+                Omitir y completar después
+            </MudButton>
+        </MudForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private MudForm? form;
+    private string especialidad = string.Empty;
+    private bool isValid;
+    private bool isLoading;
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarVeterinario();
+    }
+
+    private async Task CargarVeterinario()
+    {
+        isLoading = true;
+        try
+        {
+            var vet = await VeterinarioService.GetByIdAsync(Id);
+            if (vet != null && !string.IsNullOrEmpty(vet.Especialidad))
+            {
+                especialidad = vet.Especialidad;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar datos: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task Guardar()
+    {
+        if (form != null)
+        {
+            await form.Validate();
+            if (!form.IsValid) return;
+        }
+
+        isSaving = true;
+        try
+        {
+            var vet = await VeterinarioService.GetByIdAsync(Id);
+            if (vet == null)
+            {
+                Snackbar.Add("Veterinario no encontrado", Severity.Error);
+                return;
+            }
+
+            vet.Especialidad = especialidad;
+            var success = await VeterinarioService.UpdateAsync(Id, vet);
+
+            if (success)
+            {
+                Snackbar.Add("Perfil completado exitosamente", Severity.Success);
+                Navigation.NavigateTo("/");
+            }
+            else
+            {
+                Snackbar.Add("Error al guardar la especialidad", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void Omitir()
+    {
+        Navigation.NavigateTo("/");
+    }
+}

@@ -1,0 +1,106 @@
+@page "/login"
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex justify-center align-center" Style="min-height: 80vh;">
+    <MudPaper Elevation="3" Class="pa-8" Style="width: 100%; max-width: 400px;">
+        <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-6" Color="Color.Primary">
+            Iniciar Sesión
+        </MudText>
+
+        <MudForm @ref="form" @bind-IsValid="isValid">
+            <MudTextField T="string" 
+                          @bind-Value="email" 
+                          Label="Email" 
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El email es requerido"
+                          Validation="@(new Func<string, string?>(ValidateEmail))"
+                          Class="mb-4" />
+
+            <MudTextField T="string" 
+                          @bind-Value="password" 
+                          Label="Contraseña" 
+                          Variant="Variant.Outlined"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Required="true"
+                          RequiredError="La contraseña es requerida"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                          OnAdornmentClick="@(() => _showPassword = !_showPassword)"
+                          Class="mb-4" />
+
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Disabled="@(!isValid || isLoading)"
+                       OnClick="HandleLogin"
+                       Class="mt-4">
+                @if (isLoading)
+                {
+                    <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                }
+                Iniciar Sesión
+            </MudButton>
+        </MudForm>
+
+        <MudDivider Class="my-6" />
+
+        <MudText Align="Align.Center">
+            ¿No tienes cuenta? 
+            <MudLink Href="/register" Color="Color.Primary">Regístrate aquí</MudLink>
+        </MudText>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private MudForm? form;
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private bool isValid;
+    private bool isLoading;
+    private bool _showPassword;
+
+    private string? ValidateEmail(string email)
+    {
+        if (string.IsNullOrEmpty(email))
+            return "El email es requerido";
+        if (!email.Contains('@'))
+            return "Ingresa un email válido";
+        return null;
+    }
+
+    private async Task HandleLogin()
+    {
+        if (form != null)
+        {
+            await form.Validate();
+            if (!form.IsValid) return;
+        }
+
+        isLoading = true;
+        try
+        {
+            var result = await AuthService.LoginAsync(email, password);
+            if (result != null)
+            {
+                Snackbar.Add($"¡Bienvenido {result.User?.Nombre}!", Severity.Success);
+                Navigation.NavigateTo("/");
+            }
+            else
+            {
+                Snackbar.Add("Email o contraseña incorrectos", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

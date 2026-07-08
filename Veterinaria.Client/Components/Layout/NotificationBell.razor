@@ -1,0 +1,132 @@
+@using Veterinaria.Application.DTOs.Notificacion
+@inject INotificacionServiceApi NotificacionService
+@inject NotificationSignalRService SignalR
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<MudMenu @bind-Activated="_isOpen" Direction="Direction.Bottom"
+         Style="max-height: 400px; overflow-y: auto; min-width: 320px;">
+    <MudIconButton Icon="@Icons.Material.Filled.Notifications"
+                   Color="Color.Inherit"
+                   Class="position-relative">
+        @if (_countNoLeidas > 0)
+        {
+            <MudBadge Invisible="false" Color="Color.Error" Bottom="false" Bordered="true"
+                      Icon="@Icons.Material.Filled.Circle" Size="Size.Small"
+                      Style="position: absolute; top: 4px; right: 4px;">
+                <span style="font-size: 10px; font-weight: bold; color: white;">@_countNoLeidas</span>
+            </MudBadge>
+        }
+    </MudIconButton>
+    @if (_notificaciones.Any())
+    {
+        @foreach (var notif in _notificaciones)
+        {
+            <MudMenuItem OnClick="@(() => NavegarANotificacion(notif))"
+                         Class="@(notif.Leida ? "" : "mud-theme-primary")"
+                         Style="border-bottom: 1px solid #e0e0e0; white-space: normal; word-break: break-word;">
+                <MudText Typo="Typo.body2" Class="d-flex align-center">
+                    <MudIcon Icon="@GetIcon(notif.Tipo)" Size="Size.Small" Class="mr-2" />
+                    @notif.Mensaje
+                </MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @notif.FechaCreacion.ToString("dd/MM/yyyy HH:mm")
+                </MudText>
+            </MudMenuItem>
+        }
+    }
+    else
+    {
+        <MudMenuItem Disabled="true">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">No hay notificaciones</MudText>
+        </MudMenuItem>
+    }
+</MudMenu>
+
+@code {
+    private List<NotificacionDto> _notificaciones = new();
+    private int _countNoLeidas;
+    private bool _isOpen;
+    private bool _isAuthenticated;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isAuthenticated = await AuthService.IsAuthenticatedAsync();
+        if (_isAuthenticated)
+        {
+            await CargarNotificaciones();
+            SignalR.OnNotificationReceived += async (notif) =>
+            {
+                await InvokeAsync(() =>
+                {
+                    _notificaciones.Insert(0, notif);
+                    if (!notif.Leida) _countNoLeidas++;
+                    StateHasChanged();
+                });
+            };
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _isAuthenticated)
+        {
+            var token = await AuthService.GetTokenAsync();
+            if (!string.IsNullOrEmpty(token))
+            {
+                await SignalR.StartAsync(token);
+            }
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_isOpen)
+        {
+            _countNoLeidas = 0;
+        }
+    }
+
+    private async Task CargarNotificaciones()
+    {
+        _notificaciones = await NotificacionService.GetAllAsync();
+        _countNoLeidas = await NotificacionService.CountNoLeidasAsync();
+    }
+
+    private async Task NavegarANotificacion(NotificacionDto notif)
+    {
+        if (!notif.Leida)
+        {
+            await NotificacionService.MarkAsLeidaAsync(notif.Id);
+            notif.Leida = true;
+        }
+        _isOpen = false;
+
+        var ruta = notif.Tipo switch
+        {
+            "MascotaEditada" => $"/mascotas/editar/{notif.ReferenciaId}",
+            "ConsultaCreada" or "ConsultaEditada" => $"/consultas/editar/{notif.ReferenciaId}",
+            "ConsultaEliminada" => "/consultas",
+            "SolicitudConsulta" => $"/veterinarios",
+            _ => "/"
+        };
+
+        Navigation.NavigateTo(ruta);
+    }
+
+    private string GetIcon(string tipo) => tipo switch
+    {
+        "MascotaEditada" => Icons.Material.Filled.Pets,
+        "ConsultaCreada" => Icons.Material.Filled.AddCircle,
+        "ConsultaEditada" => Icons.Material.Filled.Edit,
+        "ConsultaEliminada" => Icons.Material.Filled.Delete,
+        "SolicitudConsulta" => Icons.Material.Filled.Mail,
+        _ => Icons.Material.Filled.Notifications
+    };
+
+    public void Dispose()
+    {
+        SignalR.OnNotificationReceived -= async (notif) => { };
+    }
+}

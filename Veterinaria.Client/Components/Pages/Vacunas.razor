@@ -1,0 +1,106 @@
+@page "/mascotas/{MascotaId:int}/vacunas"
+@inject IVacunaServiceApi VacunaService
+@inject IMascotaServiceApi MascotaService
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.Vaccines" Class="mr-2" />
+        Vacunas - @mascota?.Nombre
+    </MudText>
+
+    @if (userRole == "Veterinario" || userRole == "Administrador")
+    {
+        <MudPaper Class="pa-4 mb-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Registrar Vacuna</MudText>
+            <MudGrid>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="nuevaVacuna.Nombre" Label="Nombre" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudDatePicker Label="Fecha aplicación" @bind-Value="nuevaVacuna.FechaAplicacion" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudDatePicker Label="Próxima dosis" @bind-Value="nuevaVacuna.FechaProxima" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" md="2">
+                    <MudTextField @bind-Value="nuevaVacuna.Lote" Label="Lote" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="AgregarVacuna" Disabled="@creando">
+                        @(creando ? "Guardando..." : "Guardar Vacuna")
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+
+    <MudTable Items="@vacunas" Dense="true" Hover="true">
+        <HeaderContent>
+            <MudTh>Vacuna</MudTh>
+            <MudTh>Fecha Aplicación</MudTh>
+            <MudTh>Próxima Dosis</MudTh>
+            <MudTh>Lote</MudTh>
+            <MudTh>Veterinario</MudTh>
+            @if (userRole == "Veterinario" || userRole == "Administrador")
+            {
+                <MudTh>Acciones</MudTh>
+            }
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Nombre</MudTd>
+            <MudTd>@context.FechaAplicacion.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd>@context.FechaProxima?.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd>@context.Lote</MudTd>
+            <MudTd>@context.Veterinario</MudTd>
+            @if (userRole == "Veterinario" || userRole == "Administrador")
+            {
+                <MudTd>
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => Eliminar(context.Id))" />
+                </MudTd>
+            }
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No hay vacunas registradas para esta mascota.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    [Parameter] public int MascotaId { get; set; }
+
+    private MascotaDto? mascota;
+    private List<VacunaDto> vacunas = new();
+    private string? userRole;
+    private bool creando;
+    private CrearVacunaDto nuevaVacuna = new() { FechaAplicacion = DateTime.Today };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        userRole = user?.Rol;
+        mascota = await MascotaService.GetByIdAsync(MascotaId);
+        vacunas = await VacunaService.GetByMascotaIdAsync(MascotaId);
+    }
+
+    private async Task AgregarVacuna()
+    {
+        if (string.IsNullOrWhiteSpace(nuevaVacuna.Nombre)) return;
+        creando = true;
+        nuevaVacuna.MascotaId = MascotaId;
+        var result = await VacunaService.CreateAsync(nuevaVacuna);
+        if (result != null)
+        {
+            vacunas.Add(result);
+            nuevaVacuna = new CrearVacunaDto { FechaAplicacion = DateTime.Today };
+        }
+        creando = false;
+    }
+
+    private async Task Eliminar(int id)
+    {
+        if (await VacunaService.DeleteAsync(id))
+            vacunas = await VacunaService.GetByMascotaIdAsync(MascotaId);
+    }
+}

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Veterinaria.Application")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+889d785f0483d691a56419a785f442fd0595138b")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bb195c605c616cef8e15fca27f16c71b411a9f5c")]
 [assembly: System.Reflection.AssemblyProductAttribute("Veterinaria.Application")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Veterinaria.Application")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

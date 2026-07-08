@@ -1,0 +1,111 @@
+@page "/citas"
+@inject ICitaServiceApi CitaService
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Class="mr-2" />
+        Gestión de Citas
+    </MudText>
+
+    @if (userRole == "Cliente")
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() =>Navigation.NavigateTo("/citas/nueva"))" Class="mb-4">
+            Solicitar Cita
+        </MudButton>
+    }
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+
+    <MudTable Items="@citas" Dense="true" Hover="true" Class="mt-2">
+        <HeaderContent>
+            <MudTh>Mascota</MudTh>
+            <MudTh>Veterinario</MudTh>
+            <MudTh>Fecha</MudTh>
+            <MudTh>Horario</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh>Acciones</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.MascotaNombre</MudTd>
+            <MudTd>@context.VeterinarioNombre</MudTd>
+            <MudTd>@context.FechaSolicitada.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd>@context.HoraInicio.ToString(@"hh\:mm") - @context.HoraFin.ToString(@"hh\:mm")</MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small" Color="@GetColor(context.Estado)">
+                    @context.Estado
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                @if (userRole == "Cliente" && context.Estado == "Pendiente")
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small" OnClick="@(() => Cancelar(context.Id))" Title="Cancelar" />
+                }
+                @if (userRole == "Veterinario" && context.Estado == "Pendiente")
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" OnClick="@(() => Confirmar(context.Id))" Title="Confirmar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small" OnClick="@(() => Rechazar(context.Id))" Title="Rechazar" />
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No hay citas registradas</MudText>
+        </NoRecordsContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<CitaDto> citas = new();
+    private string? userRole;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        userRole = user?.Rol;
+        await CargarCitas();
+    }
+
+    private async Task CargarCitas()
+    {
+        isLoading = true;
+        try
+        {
+            citas = userRole == "Cliente"
+                ? await CitaService.GetMisCitasAsync()
+                : await CitaService.GetCitasVeterinarioAsync();
+        }
+        finally { isLoading = false; }
+    }
+
+    private async Task Confirmar(int id)
+    {
+        await CitaService.ConfirmarAsync(id);
+        await CargarCitas();
+    }
+
+    private async Task Rechazar(int id)
+    {
+        await CitaService.RechazarAsync(id);
+        await CargarCitas();
+    }
+
+    private async Task Cancelar(int id)
+    {
+        await CitaService.CancelarAsync(id);
+        await CargarCitas();
+    }
+
+    private Color GetColor(string estado) => estado switch
+    {
+        "Pendiente" => Color.Warning,
+        "Confirmada" => Color.Success,
+        "Rechazada" => Color.Error,
+        "Cancelada" => Color.Default,
+        _ => Color.Default
+    };
+}

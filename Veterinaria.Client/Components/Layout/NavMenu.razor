@@ -1,0 +1,108 @@
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+
+<MudNavMenu>
+    <MudText Typo="Typo.h6" Class="px-4 py-3" Color="Color.Primary">Veterinaria</MudText>
+
+    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Inicio</MudNavLink>
+
+    @if (isAuthenticated)
+    {
+        @if (userRole == "Cliente")
+        {
+            <MudNavLink Href="dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Dashboard">Dashboard
+            </MudNavLink>
+        }
+        @if (userRole == "Veterinario")
+        {
+            <MudNavLink Href="dashboard-vet" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Dashboard">Dashboard
+            </MudNavLink>
+        }
+        <MudNavLink Href="citas" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.CalendarMonth">Citas
+        </MudNavLink>
+        <MudNavLink Href="mascotas" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Pets">Mascotas</MudNavLink>
+        <MudNavLink Href="consultas" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MedicalServices">Consultas
+        </MudNavLink>
+        <MudNavLink Href="mensajes" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Mail">Mensajes
+        </MudNavLink>
+
+        @if (userRole != "Veterinario")
+        {
+            <MudNavLink Href="veterinarios" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.People">Veterinarios
+            </MudNavLink>
+        }
+    }
+
+    <MudDivider Class="my-2" />
+
+    @if (!isAuthenticated)
+    {
+        <MudNavLink Href="login" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Login">Iniciar Sesión</MudNavLink>
+        <MudNavLink Href="register" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.PersonAdd">Registrarse
+        </MudNavLink>
+    }
+    else
+    {
+        <MudNavLink Href="perfil" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Person">Mi Perfil</MudNavLink>
+        <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.Logout" OnClick="Logout"
+            Class="mx-2">
+            Cerrar Sesión
+        </MudButton>
+    }
+</MudNavMenu>
+
+@code {
+    private bool isAuthenticated = false;
+    private string? userRole;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.AuthenticationStateChanged += OnAuthStateChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isAuthenticated = await AuthService.IsAuthenticatedAsync();
+            if (isAuthenticated)
+            {
+                var user = await AuthService.GetCurrentUserAsync();
+                userRole = user?.Rol;
+            }
+            StateHasChanged();
+        }
+    }
+
+    private async void OnAuthStateChanged(object sender, EventArgs e)
+    {
+        var newStatus = await AuthService.IsAuthenticatedAsync();
+        if (newStatus != isAuthenticated)
+        {
+            isAuthenticated = newStatus;
+            if (isAuthenticated)
+            {
+                var user = await AuthService.GetCurrentUserAsync();
+                userRole = user?.Rol;
+            }
+            else
+            {
+                userRole = null;
+            }
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        AuthService.AuthenticationStateChanged -= OnAuthStateChanged;
+    }
+
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        isAuthenticated = false;
+        userRole = null;
+        Navigation.NavigateTo("/");
+    }
+}

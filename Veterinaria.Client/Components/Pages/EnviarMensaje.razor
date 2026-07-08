@@ -1,0 +1,144 @@
+@page "/enviar-mensaje/{VeterinarioId:int}"
+@using Veterinaria.Application.DTOs.Mensaje
+@inject IVeterinariaServiceApi VeterinarioService
+@inject IMensajeServiceApi MensajeService
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Enviar Mensaje - Veterinaria</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudPaper Elevation="2" Class="pa-8" Style="border-radius: 12px;">
+        <MudText Typo="Typo.h5" Class="mb-2" Color="Color.Primary">
+            Contactar Veterinario
+        </MudText>
+
+        @if (veterinario != null)
+        {
+            <MudText Typo="Typo.body1" Class="mb-4">
+                Enviar mensaje a: <strong>@veterinario.VeterinarioNombre</strong>
+                <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="ml-2">@veterinario.Especialidad</MudChip>
+            </MudText>
+
+            <MudForm @ref="form" @bind-IsValid="isValid">
+                <MudSelect T="string" @bind-Value="tipoConsulta"
+                           Label="Tipo de consulta"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Selecciona un tipo"
+                           Class="mb-4">
+                    <MudSelectItem T="string" Value="@("Consulta General")">Consulta General</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Vacunación")">Vacunación</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Desparasitación")">Desparasitación</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Urgencia")">Urgencia</MudSelectItem>
+                </MudSelect>
+
+                <MudTextField T="string" @bind-Value="mensaje"
+                              Label="Mensaje"
+                              Variant="Variant.Outlined"
+                              Lines="4"
+                              Required="true"
+                              RequiredError="El mensaje es obligatorio"
+                              Class="mb-4" />
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           FullWidth="true"
+                           Size="Size.Large"
+                           Disabled="@(!isValid || isSending)"
+                           OnClick="Enviar">
+                    @if (isSending)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    }
+                    Enviar Mensaje
+                </MudButton>
+            </MudForm>
+        }
+        else if (!isLoading)
+        {
+            <MudAlert Severity="Severity.Warning">Veterinario no encontrado</MudAlert>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    [Parameter]
+    public int VeterinarioId { get; set; }
+
+    private VeterinariaDtos? veterinario;
+    private MudForm? form;
+    private string tipoConsulta = string.Empty;
+    private string mensaje = string.Empty;
+    private bool isValid;
+    private bool isLoading = true;
+    private bool isSending;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarVeterinario();
+    }
+
+    private async Task CargarVeterinario()
+    {
+        isLoading = true;
+        try
+        {
+            veterinario = await VeterinarioService.GetByIdAsync(VeterinarioId);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar veterinario: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task Enviar()
+    {
+        if (form != null)
+        {
+            await form.Validate();
+            if (!form.IsValid) return;
+        }
+
+        isSending = true;
+        try
+        {
+            var user = await AuthService.GetCurrentUserAsync();
+            if (veterinario == null || user == null) return;
+
+            var request = new EnviarMensajeRequest
+            {
+                VeterinarioId = VeterinarioId,
+                DestinatarioId = veterinario.UserId,
+                TipoConsulta = tipoConsulta,
+                MensajeTexto = mensaje
+            };
+
+            var result = await MensajeService.EnviarAsync(request);
+
+            if (result != null)
+            {
+                Snackbar.Add("Mensaje enviado correctamente", Severity.Success);
+                Navigation.NavigateTo("/mensajes");
+            }
+            else
+            {
+                Snackbar.Add("Error al enviar mensaje", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSending = false;
+        }
+    }
+}

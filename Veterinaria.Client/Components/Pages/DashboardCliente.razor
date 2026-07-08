@@ -1,0 +1,71 @@
+@page "/dashboard"
+@inject IDashboardServiceApi DashboardService
+@inject NavigationManager Navigation
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">Mi Panel</MudText>
+
+    @if (dashboard == null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else
+    {
+        <MudGrid>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3">@dashboard.MascotasCount</MudText>
+                    <MudText Typo="Typo.body2">Mascotas</MudText>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/mascotas"))">Ver</MudButton>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3">@dashboard.ProximasCitasCount</MudText>
+                    <MudText Typo="Typo.body2">Próximas Citas</MudText>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/citas"))">Ver</MudButton>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3">@dashboard.ConsultasRecientesCount</MudText>
+                    <MudText Typo="Typo.body2">Consultas</MudText>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/consultas"))">Ver</MudButton>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3">@dashboard.MensajesNoLeidosCount</MudText>
+                    <MudText Typo="Typo.body2">Mensajes</MudText>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/mensajes"))">Ver</MudButton>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        @if (dashboard.ProximasCitas?.Any() == true)
+        {
+            <MudText Typo="Typo.h5" Class="mt-4 mb-2">Próximas Citas</MudText>
+            <MudTable Items="@dashboard.ProximasCitas" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Mascota</MudTh>
+                    <MudTh>Fecha</MudTh>
+                    <MudTh>Horario</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.MascotaNombre</MudTd>
+                    <MudTd>@context.FechaSolicitada.ToString("dd/MM/yyyy")</MudTd>
+                    <MudTd>@context.HoraInicio.ToString(@"hh\:mm")</MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    }
+</MudContainer>
+
+@code {
+    private DashboardClienteDto? dashboard;
+
+    protected override async Task OnInitializedAsync()
+    {
+        dashboard = await DashboardService.GetDashboardClienteAsync();
+    }
+}

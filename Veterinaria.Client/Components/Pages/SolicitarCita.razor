@@ -1,0 +1,93 @@
+@page "/citas/nueva"
+@inject ICitaServiceApi CitaService
+@inject IMascotaServiceApi MascotaService
+@inject IVeterinariaServiceApi VetService
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">Solicitar Cita</MudText>
+
+    <MudPaper Class="pa-4">
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudSelect T="int" Label="Mascota" @bind-Value="model.MascotaId" Required="true" Variant="Variant.Outlined">
+                    @foreach (var m in mascotas)
+                    {
+                        <MudSelectItem Value="@m.Id">@m.Nombre (@m.EspecieNombre)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect T="int" Label="Veterinario" @bind-Value="model.VeterinarioId" Required="true" Variant="Variant.Outlined">
+                    @foreach (var v in veterinarios)
+                    {
+                        <MudSelectItem Value="@v.Id">@v.VeterinarioNombre - @v.Especialidad</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudDatePicker Label="Fecha" @bind-Value="model.FechaSolicitada" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudTimePicker Label="Desde" @bind-Value="model.HoraInicio" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudTimePicker Label="Hasta" @bind-Value="model.HoraFin" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="model.Motivo" Label="Motivo de la consulta" Lines="3" Variant="Variant.Outlined" />
+            </MudItem>
+        </MudGrid>
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" OnClick="Enviar" Disabled="@enviando" FullWidth="true">
+            @(enviando ? "Enviando..." : "Solicitar Cita")
+        </MudButton>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<MascotaDto> mascotas = new();
+    private List<VeterinariaDtos> veterinarios = new();
+    private SolicitarCitaDto model = new();
+    private bool enviando;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        if (user == null) { Navigation.NavigateTo("/login"); return; }
+
+        var clienteIdClaim = await GetClienteId();
+        if (clienteIdClaim == null) return;
+        model.ClienteId = clienteIdClaim.Value;
+
+        mascotas = await MascotaService.GetByClienteAsync(model.ClienteId);
+        veterinarios = await VetService.GetAllAsync();
+    }
+
+    private async Task Enviar()
+    {
+        enviando = true;
+        try
+        {
+            var result = await CitaService.SolicitarAsync(model);
+            if (result != null)
+            {
+                Snackbar.Add("Cita solicitada exitosamente", Severity.Success);
+                Navigation.NavigateTo("/citas");
+            }
+            else
+            {
+                Snackbar.Add("Error al solicitar cita", Severity.Error);
+            }
+        }
+        finally { enviando = false; }
+    }
+
+    private async Task<int?> GetClienteId()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        return user?.Id;
+    }
+}

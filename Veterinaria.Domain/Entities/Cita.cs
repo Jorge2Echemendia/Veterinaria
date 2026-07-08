@@ -1,0 +1,20 @@
+namespace Veterinaria.Domain.Entities;
+
+public class Cita
+{
+    public int Id { get; set; }
+    public int MascotaId { get; set; }
+    public int VeterinarioId { get; set; }
+    public int ClienteId { get; set; }
+    public DateTime FechaSolicitada { get; set; }
+    public TimeSpan HoraInicio { get; set; }
+    public TimeSpan HoraFin { get; set; }
+    public string Motivo { get; set; } = string.Empty;
+    public string Estado { get; set; } = "Pendiente";
+    public string? NotasVeterinario { get; set; }
+    public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
+
+    public Mascota? Mascota { get; set; }
+    public Veterinario? Veterinario { get; set; }
+    public Cliente? Cliente { get; set; }
+}

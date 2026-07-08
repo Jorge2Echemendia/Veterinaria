@@ -1,0 +1,250 @@
+@page "/perfil"
+@inject IAuthServiceApi AuthService
+@inject IMascotaServiceApi MascotaService
+@inject IVeterinariaServiceApi VeterinarioService
+@inject IConsultaServiceApi ConsultaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Mi Perfil - Veterinaria</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    @if (user != null)
+    {
+        <MudGrid>
+            <MudItem xs="12" md="4">
+                <MudPaper Elevation="2" Class="pa-6 text-center" Style="border-radius: 12px;">
+                    <MudAvatar Size="Size.Large" Color="Color.Primary" Class="mb-4">
+                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" />
+                    </MudAvatar>
+                    <MudText Typo="Typo.h5">@user.Nombre @user.Apellido</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@user.Email</MudText>
+                    <MudChip T="string" Class="mt-2" Color="Color.Primary" Size="Size.Small">@user.Rol</MudChip>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="8">
+                <MudPaper Elevation="2" Class="pa-6" Style="border-radius: 12px;">
+                    <MudText Typo="Typo.h6" Class="mb-4">Información Personal</MudText>
+
+                    <MudForm @ref="form" @bind-IsValid="isValid">
+                        <MudGrid>
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" @bind-Value="editUser.Nombre"
+                                              Label="Nombre" Variant="Variant.Outlined"
+                                              Required="true" Class="mb-3" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" @bind-Value="editUser.Apellido"
+                                              Label="Apellido" Variant="Variant.Outlined" Class="mb-3" />
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudTextField T="string" @bind-Value="editUser.Email"
+                                              Label="Email" Variant="Variant.Outlined"
+                                              Disabled="true" Class="mb-3" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" @bind-Value="editUser.Telefono"
+                                              Label="Teléfono" Variant="Variant.Outlined" Class="mb-3" />
+                            </MudItem>
+                        </MudGrid>
+
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                   Disabled="@(!isValid || isSaving)"
+                                   OnClick="GuardarCambios" Class="mt-2">
+                            @if (isSaving)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                            }
+                            Guardar Cambios
+                        </MudButton>
+                    </MudForm>
+                </MudPaper>
+
+                @if (user.Rol == "Cliente" && mascotas.Any())
+                {
+                    <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
+                        <MudText Typo="Typo.h6" Class="mb-3">Mis Mascotas</MudText>
+                        @foreach (var m in mascotas)
+                        {
+                            <MudItem Class="mb-2">
+                                <MudPaper Elevation="1" Class="pa-3 d-flex align-center">
+                                    <MudIcon Icon="@Icons.Material.Filled.Pets" Color="Color.Primary" Class="mr-3" />
+                                    <div>
+                                        <MudText Typo="Typo.body1">@m.Nombre</MudText>
+                                        <MudText Typo="Typo.body2" Color="Color.Secondary">@m.Raza - @m.Edad años</MudText>
+                                    </div>
+                                    <MudSpacer />
+                                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                   Color="Color.Primary"
+                                                   OnClick="@(() => Navigation.NavigateTo($"/mascotas/new/{m.Id}"))" />
+                                </MudPaper>
+                            </MudItem>
+                        }
+                    </MudPaper>
+                }
+
+                @if (user.Rol == "Veterinario")
+                {
+                    <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
+                        <MudText Typo="Typo.h6" Class="mb-3">Especialidad</MudText>
+                        
+                            <MudSelect T="string" @bind-Value="veterinario.Especialidad"
+                                       Label="Especialidad" Variant="Variant.Outlined" Class="mb-3">
+                                <MudSelectItem T="string" Value="@("Medicina General")">Medicina General</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Dermatología")">Dermatología</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Cardiología")">Cardiología</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Oftalmología")">Oftalmología</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Odontología")">Odontología</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Neurología")">Neurología</MudSelectItem>
+                            </MudSelect>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                       OnClick="GuardarEspecialidad" Size="Size.Small">
+                                Guardar Especialidad
+                            </MudButton>
+                    </MudPaper>
+
+                    @if (consultas.Any())
+                    {
+                        <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
+                            <MudText Typo="Typo.h6" Class="mb-3">Mis Consultas Recientes</MudText>
+                            @foreach (var c in consultas.Take(5))
+                            {
+                                <MudItem Class="mb-2">
+                                    <MudPaper Elevation="1" Class="pa-3 d-flex align-center">
+                                        <MudIcon Icon="@Icons.Material.Filled.MedicalServices" Color="Color.Error" Class="mr-3" />
+                                        <div>
+                                            <MudText Typo="Typo.body1">@c.MascotaNombre</MudText>
+                                            <MudText Typo="Typo.body2" Color="Color.Secondary">@c.Fecha.ToString("dd/MM/yyyy") - @c.Motivo</MudText>
+                                        </div>
+                                    </MudPaper>
+                                </MudItem>
+                            }
+                        </MudPaper>
+                    }
+                }
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>
+
+@code {
+    private UserDto? user;
+    private UserDto editUser = new();
+    private List<MascotaDto> mascotas = new();
+    private VeterinariaDtos? veterinario;
+    private List<ConsultaDto> consultas = new();
+    private MudForm? form;
+    private bool isValid;
+    private bool isLoading = true;
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarPerfil();
+    }
+
+    private async Task CargarPerfil()
+    {
+        isLoading = true;
+        try
+        {
+            user = await AuthService.GetCurrentUserAsync();
+            if (user == null)
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            editUser = new UserDto
+            {
+                Id = user.Id,
+                Nombre = user.Nombre,
+                Apellido = user.Apellido,
+                Email = user.Email,
+                Telefono = user.Telefono,
+                Rol = user.Rol
+            };
+
+            if (user.Rol == "Cliente")
+            {
+                var todas = await MascotaService.GetAllAsync();
+                mascotas = todas?.Where(m => m.ClienteNombre?.Contains(user.Nombre) ?? false).ToList() ?? new();
+            }
+
+            if (user.Rol == "Veterinario")
+            {
+                veterinario = await VeterinarioService.GetByUserAsync(user.Id);
+
+                var todasConsultas = await ConsultaService.GetAllAsync();
+                consultas = todasConsultas ?? new();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar perfil: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task GuardarCambios()
+    {
+        if (form != null)
+        {
+            await form.Validate();
+            if (!form.IsValid) return;
+        }
+
+        isSaving = true;
+        try
+        {
+            var success = await AuthService.UpdateUserAsync(editUser);
+            if (success)
+            {
+                user.Nombre = editUser.Nombre;
+                user.Apellido = editUser.Apellido;
+                user.Telefono = editUser.Telefono;
+                Snackbar.Add("Datos actualizados correctamente", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("Error al actualizar datos", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task GuardarEspecialidad()
+    {
+        if (veterinario == null) return;
+
+        try
+        {
+            var success = await VeterinarioService.UpdateAsync(veterinario.Id, veterinario);
+            if (success)
+                Snackbar.Add("Especialidad actualizada", Severity.Success);
+            else
+                Snackbar.Add("Error al actualizar especialidad", Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+}

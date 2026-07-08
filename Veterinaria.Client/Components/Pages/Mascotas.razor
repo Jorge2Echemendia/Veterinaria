@@ -1,0 +1,218 @@
+@page "/mascotas"
+@inject IMascotaServiceApi MascotaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Mascotas - Veterinaria</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-4">Gestión de Mascotas</MudText>
+
+    <MudPaper Elevation="2" Class="pa-4 mb-4">
+        <MudGrid>
+            <MudItem xs="12" sm="8">
+                <MudTextField @bind-Value="searchText" 
+                              Placeholder="Buscar mascotas..." 
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true"
+                              Debounce="300"
+                              OnDebounceIntervalChanged="OnSearchChanged" />
+            </MudItem>
+            <MudItem xs="12" sm="4" Class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled" 
+                           Color="Color.Primary" 
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="NuevaMascota">
+                    Nueva Mascota
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    <MudPaper Elevation="2" Class="pa-2">
+        <MudDataGrid T="MascotaDto" 
+                     Items="@filteredMascotas" 
+                     Sortable="true" 
+                     Hover="true" 
+                     Striped="true"
+                     RowsPerPage="10">
+            <Columns>
+                <PropertyColumn Property="x => x.Id" Title="ID" />
+                <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+                <PropertyColumn Property="x => x.Raza" Title="Raza" />
+                <PropertyColumn Property="x => x.EspecieNombre" Title="Especie" />
+                <PropertyColumn Property="x => x.Edad" Title="Edad">
+                    <CellTemplate>
+                        @context.Item.Edad años
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="x => x.Peso" Title="Peso">
+                    <CellTemplate>
+                        @context.Item.Peso kg
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+                <TemplateColumn Title="Acciones" Sortable="false">
+                    <CellTemplate>
+                        <MudStack Row="true" Spacing="1">
+                             <MudIconButton Icon="@Icons.Material.Filled.Edit" 
+                                           Color="Color.Primary" 
+                                           Size="Size.Small"
+                                           OnClick="@(() => EditarMascota(context.Item))" />
+                             <MudIconButton Icon="@Icons.Material.Filled.MedicalServices" 
+                                           Color="Color.Info" 
+                                           Size="Size.Small"
+                                           Title="Ver historial médico"
+                                           OnClick="@(() => Navigation.NavigateTo($"/historial/{context.Item.Id}"))" />
+                             <MudIconButton Icon="@Icons.Material.Filled.Vaccines" 
+                                           Color="Color.Tertiary" 
+                                           Size="Size.Small"
+                                           Title="Vacunas"
+                                           OnClick="@(() => Navigation.NavigateTo($"/mascotas/{context.Item.Id}/vacunas"))" />
+                             <MudIconButton Icon="@Icons.Material.Filled.MonitorWeight" 
+                                           Color="Color.Warning" 
+                                           Size="Size.Small"
+                                           Title="Historial de peso"
+                                           OnClick="@(() => Navigation.NavigateTo($"/mascotas/{context.Item.Id}/peso"))" />
+                             <MudIconButton Icon="@Icons.Material.Filled.Delete" 
+                                           Color="Color.Error" 
+                                           Size="Size.Small"
+                                           OnClick="@(() => ConfirmarEliminar(context.Item))" />
+                         </MudStack>
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+            <NoRecordsContent>
+                <MudText>No se encontraron mascotas</MudText>
+            </NoRecordsContent>
+            <LoadingContent>
+                <MudText>Cargando...</MudText>
+            </LoadingContent>
+            <PagerContent>
+                <MudDataGridPagination T="MascotaDto" />
+            </PagerContent>
+        </MudDataGrid>
+    </MudPaper>
+</MudContainer>
+
+<MudDialog @bind-IsOpen="showDeleteDialog" MaxWidth="MaxWidth.Small" FullWidth="true">
+    <DialogContent>
+        <MudText>¿Estás seguro de eliminar la mascota <strong>@mascotaAEliminar?.Nombre</strong>?</MudText>
+        <MudText Color="Color.Error" Class="mt-2">Esta acción no se puede deshacer.</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CancelDelete">Cancelar</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="EliminarMascota">Eliminar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<MascotaDto> mascotas = new();
+    private List<MascotaDto> filteredMascotas = new();
+    private string searchText = string.Empty;
+    private bool isLoading = true;
+    private bool showDeleteDialog = false;
+    private MascotaDto? mascotaAEliminar;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMascotas();
+    }
+
+    private async Task LoadMascotas()
+    {
+        isLoading = true;
+        try
+        {
+            var result = await MascotaService.GetAllAsync();
+            mascotas = result ?? new List<MascotaDto>();
+            ApplyFilter();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar mascotas: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            filteredMascotas = mascotas;
+        }
+        else
+        {
+            filteredMascotas = mascotas.Where(m =>
+                m.Nombre.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                m.Raza.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                m.EspecieNombre.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                m.ClienteNombre.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+    }
+
+    private async Task OnSearchChanged()
+    {
+        ApplyFilter();
+    }
+
+    private void NuevaMascota()
+    {
+        Navigation.NavigateTo("/mascotas/new");
+    }
+
+    private void EditarMascota(MascotaDto mascota)
+    {
+        Navigation.NavigateTo($"/mascotas/new/{mascota.Id}");
+    }
+
+    private void ConfirmarEliminar(MascotaDto mascota)
+    {
+        mascotaAEliminar = mascota;
+        showDeleteDialog = true;
+    }
+
+    private void CancelDelete()
+    {
+        showDeleteDialog = false;
+        mascotaAEliminar = null;
+    }
+
+    private async Task EliminarMascota()
+    {
+        if (mascotaAEliminar == null) return;
+
+        try
+        {
+            var success = await MascotaService.DeleteAsync(mascotaAEliminar.Id);
+            if (success)
+            {
+                Snackbar.Add("Mascota eliminada correctamente", Severity.Success);
+                await LoadMascotas();
+            }
+            else
+            {
+                Snackbar.Add("Error al eliminar la mascota", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            showDeleteDialog = false;
+            mascotaAEliminar = null;
+        }
+    }
+}

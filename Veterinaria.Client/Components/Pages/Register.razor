@@ -1,0 +1,173 @@
+@page "/register"
+@inject IAuthServiceApi AuthService
+@inject IVeterinariaServiceApi VeterinarioService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex justify-center align-center" Style="min-height: 80vh;">
+    <MudPaper Elevation="3" Class="pa-8" Style="width: 100%; max-width: 450px;">
+        <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-6" Color="Color.Primary">
+            Regístrate
+        </MudText>
+
+        <MudForm @ref="form" @bind-IsValid="isValid">
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" 
+                                  @bind-Value="nombre" 
+                                  Label="Nombre" 
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El nombre es requerido"
+                                  Class="mb-2" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField T="string" 
+                                  @bind-Value="apellido" 
+                                  Label="Apellido" 
+                                  Variant="Variant.Outlined"
+                                  Class="mb-2" />
+                </MudItem>
+            </MudGrid>
+
+            <MudTextField T="string" 
+                          @bind-Value="email" 
+                          Label="Email" 
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El email es requerido"
+                          Validation="@(new Func<string, string?>(ValidateEmail))"
+                          Class="mb-2" />
+
+            <MudTextField T="string" 
+                          @bind-Value="password" 
+                          Label="Contraseña" 
+                          Variant="Variant.Outlined"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Required="true"
+                          RequiredError="La contraseña es requerida"
+                          Validation="@(new Func<string, string?>(ValidatePassword))"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                          OnAdornmentClick="@(() => _showPassword = !_showPassword)"
+                          Class="mb-2" />
+
+            <MudTextField T="string" 
+                          @bind-Value="telefono" 
+                          Label="Teléfono" 
+                          Variant="Variant.Outlined"
+                          Class="mb-2" />
+
+            <MudTextField T="string" 
+                          @bind-Value="direccion" 
+                          Label="Dirección" 
+                          Variant="Variant.Outlined"
+                          Class="mb-4" />
+
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Disabled="@(!isValid || isLoading)"
+                       OnClick="HandleRegister"
+                       Class="mt-2">
+                @if (isLoading)
+                {
+                    <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                }
+                Registrarse
+            </MudButton>
+        </MudForm>
+
+        <MudDivider Class="my-6" />
+
+        <MudText Align="Align.Center">
+            ¿Ya tienes cuenta? 
+            <MudLink Href="/login" Color="Color.Primary">Inicia sesión aquí</MudLink>
+        </MudText>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private MudForm? form;
+    private string nombre = string.Empty;
+    private string apellido = string.Empty;
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private string telefono = string.Empty;
+    private string direccion = string.Empty;
+    private bool isValid;
+    private bool isLoading;
+    private bool _showPassword;
+
+    private string? ValidateEmail(string email)
+    {
+        if (string.IsNullOrEmpty(email))
+            return "El email es requerido";
+        if (!email.Contains('@'))
+            return "Ingresa un email válido";
+        return null;
+    }
+
+    private string? ValidatePassword(string password)
+    {
+        if (string.IsNullOrEmpty(password))
+            return "La contraseña es requerida";
+        if (password.Length < 6)
+            return "La contraseña debe tener al menos 6 caracteres";
+        return null;
+    }
+
+    private async Task HandleRegister()
+    {
+        if (form != null)
+        {
+            await form.Validate();
+            if (!form.IsValid) return;
+        }
+
+        isLoading = true;
+        try
+        {
+            var request = new RegisterDto
+            {
+                Nombre = nombre,
+                Apellido = apellido,
+                Email = email,
+                Password = password,
+                Telefono = telefono,
+                Direccion = direccion
+            };
+
+            var result = await AuthService.RegisterAsync(request);
+            if (result != null)
+            {
+                Snackbar.Add("¡Registro exitoso! Bienvenido a la veterinaria.", Severity.Success);
+
+                if (result.User?.Rol == "Veterinario")
+                {
+                    var veterinario = await VeterinarioService.GetByUserAsync(result.User.Id);
+                    if (veterinario != null && string.IsNullOrEmpty(veterinario.Especialidad))
+                    {
+                        Navigation.NavigateTo($"/completar-perfil/{veterinario.Id}");
+                        return;
+                    }
+                }
+
+                Navigation.NavigateTo("/");
+            }
+            else
+            {
+                Snackbar.Add("Error al registrar", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

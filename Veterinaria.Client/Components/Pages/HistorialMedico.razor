@@ -1,0 +1,223 @@
+@page "/historial/{MascotaId:int}"
+@inject IHistorialMedicoServiceApi HistorialService
+@inject IMascotaServiceApi MascotaService
+@inject IAuthServiceApi AuthService
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.MedicalServices" Class="mr-2" />
+        Historial Médico - @mascota?.Nombre
+    </MudText>
+
+    @if (mascota != null)
+    {
+        <MudCard Class="mb-4">
+            <MudCardContent>
+                <MudText Typo="Typo.body1">
+                    <strong>Especie:</strong> @mascota.EspecieNombre |
+                    <strong>Raza:</strong> @mascota.Raza |
+                    <strong>Sexo:</strong> @mascota.Sexo |
+                    <strong>Edad:</strong> @mascota.Edad años
+                </MudText>
+            </MudCardContent>
+        </MudCard>
+    }
+
+    @if (userRole == "Cliente" || userRole == "Administrador")
+    {
+        <MudPaper Class="pa-4 mb-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Subir Archivo</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => showFileInput = true)">
+                Seleccionar archivo
+            </MudButton>
+            @if (showFileInput)
+            {
+                <InputFile OnChange="@OnFilesChanged" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" class="mt-2" />
+            }
+            @if (selectedFileBytes != null)
+            {
+                <MudText Class="mt-2">Archivo: @selectedFileName</MudText>
+                <MudTextField @bind-Value="descripcionInput" Label="Descripción (opcional)" Class="mt-2" />
+                <MudButton Variant="Variant.Filled" Color="Color.Success" Class="mt-2" OnClick="SubirArchivo"
+                    Disabled="@uploading">
+                    @(uploading ? "Subiendo..." : "Subir")
+                </MudButton>
+            }
+            @if (!string.IsNullOrEmpty(uploadMessage))
+            {
+                <MudAlert Severity="@uploadSeverity" Class="mt-2">@uploadMessage</MudAlert>
+            }
+        </MudPaper>
+    }
+
+    @if (userRole == "Veterinario" || userRole == "Administrador")
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download"
+            OnClick="ExportarPdf" Class="mb-4" Disabled="@exporting">
+            @(exporting ? "Generando PDF..." : "Exportar PDF")
+        </MudButton>
+    }
+
+    @if (registros.Any())
+    {
+        <MudTable Items="@registros" Dense="true" Hover="true" Class="mt-2">
+            <HeaderContent>
+                <MudTh>Fecha</MudTh>
+                <MudTh>Tipo</MudTh>
+                <MudTh>Descripción</MudTh>
+                <MudTh>Archivo</MudTh>
+                @if (userRole == "Veterinario" || userRole == "Administrador")
+                {
+                    <MudTh>Acciones</MudTh>
+                }
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Fecha">@context.Fecha.ToString("dd/MM/yyyy HH:mm")</MudTd>
+                <MudTd DataLabel="Tipo">
+                    <MudChip T="string" Size="Size.Small" Color="@(context.Tipo == "PDF" ? Color.Info : Color.Warning)">
+                        @context.Tipo
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Descripción">@context.Descripcion</MudTd>
+                <MudTd DataLabel="Archivo">
+                    @if (context.EsImagen)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Image" Size="Size.Small"
+                            OnClick="@(() => VerArchivo(context.ArchivoUrl))" Title="Ver imagen" />
+                    }
+                    else
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.PictureAsPdf" Size="Size.Small" Color="Color.Error"
+                            OnClick="@(() => VerArchivo(context.ArchivoUrl))" Title="Ver PDF" />
+                    }
+                </MudTd>
+                @if (userRole == "Veterinario" || userRole == "Administrador")
+                {
+                    <MudTd DataLabel="Acciones">
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                            OnClick="@(() => Eliminar(context.Id))" Title="Eliminar" />
+                    </MudTd>
+                }
+            </RowTemplate>
+        </MudTable>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-4">No hay registros en el historial médico de esta mascota.</MudAlert>
+    }
+</MudContainer>
+
+@code {
+    [Parameter] public int MascotaId { get; set; }
+
+    private MascotaDto? mascota;
+    private List<HistorialMedicoDto> registros = new();
+    private string? userRole;
+    private string? selectedFileName;
+    private byte[]? selectedFileBytes;
+    private string? descripcionInput;
+    private string? uploadMessage;
+    private Severity uploadSeverity = Severity.Normal;
+    private bool uploading;
+    private bool exporting;
+    private bool showFileInput;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        userRole = user?.Rol;
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        mascota = await MascotaService.GetByIdAsync(MascotaId);
+        registros = await HistorialService.GetByMascotaAsync(MascotaId);
+    }
+
+    private async Task OnFilesChanged(InputFileChangeEventArgs e)
+    {
+        var files = e.GetMultipleFiles(1);
+        if (files.Count > 0)
+        {
+            var file = files[0];
+            selectedFileName = file.Name;
+            using var stream = file.OpenReadStream(20 * 1024 * 1024);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            selectedFileBytes = ms.ToArray();
+            showFileInput = false;
+        }
+    }
+
+    private async Task SubirArchivo()
+    {
+        if (selectedFileBytes == null || selectedFileName == null) return;
+        uploading = true;
+        uploadMessage = "";
+        try
+        {
+            using var memoryStream = new MemoryStream(selectedFileBytes);
+            var result = await HistorialService.UploadAsync(MascotaId, memoryStream, selectedFileName, descripcionInput);
+            if (result != null)
+            {
+                uploadMessage = "Archivo subido exitosamente";
+                uploadSeverity = Severity.Success;
+                selectedFileBytes = null;
+                selectedFileName = null;
+                descripcionInput = "";
+                await CargarDatos();
+            }
+            else
+            {
+                uploadMessage = "Error al subir archivo";
+                uploadSeverity = Severity.Error;
+            }
+        }
+        catch (Exception ex)
+        {
+            uploadMessage = $"Error: {ex.Message}";
+            uploadSeverity = Severity.Error;
+        }
+        finally
+        {
+            uploading = false;
+        }
+    }
+
+    private async Task ExportarPdf()
+    {
+        exporting = true;
+        try
+        {
+            var pdf = await HistorialService.ExportarPdfAsync(MascotaId);
+            if (pdf != null)
+            {
+                var fileName = $"historial_{mascota?.Nombre ?? "mascota"}_{DateTime.Now:yyyyMMdd}.pdf";
+                await JS.InvokeVoidAsync("downloadFile", fileName, Convert.ToBase64String(pdf));
+            }
+        }
+        finally
+        {
+            exporting = false;
+        }
+    }
+
+    private async Task Eliminar(int id)
+    {
+        var confirm = await JS.InvokeAsync<bool>("confirm", "¿Eliminar este registro del historial?");
+        if (confirm)
+        {
+            var ok = await HistorialService.DeleteAsync(id);
+            if (ok)
+                await CargarDatos();
+        }
+    }
+
+    private async Task VerArchivo(string url)
+    {
+        await JS.InvokeVoidAsync("open", url, "_blank");
+    }
+}

@@ -1,0 +1,197 @@
+@page "/"
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Veterinaria - Inicio</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-8">
+    <MudGrid>
+        <MudItem xs="12">
+            <MudPaper Elevation="0" Class="text-center py-8"
+                Style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border-radius: 16px;">
+                <MudIcon Icon="@Icons.Material.Filled.Pets" Size="Size.Large" Color="Color.Primary" Class="mb-4"
+                    Style="font-size: 80px;" />
+                <MudText Typo="Typo.h3" Color="Color.Default" Class="mb-2">
+                    Veterinaria
+                </MudText>
+                <MudText Typo="Typo.h5" Color="Color.Default">
+                    Cuidamos a tus mascotas como familia
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudText Typo="Typo.h4" Class="my-6" Color="Color.Primary">Sobre Nosotros</MudText>
+            <MudText Typo="Typo.body1" Class="mb-6">
+                Somos una clínica veterinaria comprometida con la salud y el bienestar de tus mascotas.
+                Contamos con profesionales altamente capacitados y equipos de última tecnología para
+                brindar la mejor atención.
+            </MudText>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudText Typo="Typo.h4" Class="my-4" Color="Color.Primary">Nuestros Servicios</MudText>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Elevation="2" Class="pa-4 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.HealthAndSafety" Size="Size.Large" Color="Color.Success"
+                    Class="mb-2" />
+                <MudText Typo="Typo.h6">Atención Médica</MudText>
+                <MudText Typo="Typo.body2">Chequeos generales, vacunas y tratamientos especializados</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Elevation="2" Class="pa-4 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.LocalHospital" Size="Size.Large" Color="Color.Error"
+                    Class="mb-2" />
+                <MudText Typo="Typo.h6">Cirugías</MudText>
+                <MudText Typo="Typo.body2">Procedimientos quirúrgicos con equipos modernos</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Elevation="2" Class="pa-4 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Large" Color="Color.Info"
+                    Class="mb-2" />
+                <MudText Typo="Typo.h6">Consultas</MudText>
+                <MudText Typo="Typo.body2">Atención personalizada para diagnóstico y tratamiento</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Elevation="2" Class="pa-4 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Color="Color.Warning"
+                    Class="mb-2" />
+                <MudText Typo="Typo.h6">Nutrición</MudText>
+                <MudText Typo="Typo.body2">Asesoría nutricional y alimentación especializada</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Elevation="2" Class="pa-4 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.Vaccines" Size="Size.Large" Color="Color.Secondary"
+                    Class="mb-2" />
+                <MudText Typo="Typo.h6">Vacunación</MudText>
+                <MudText Typo="Typo.body2">Plan de vacunación completo para tu mascota</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Elevation="2" Class="pa-4 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.CleaningServices" Size="Size.Large" Color="Color.Default"
+                    Class="mb-2" />
+                <MudText Typo="Typo.h6">Estética</MudText>
+                <MudText Typo="Typo.body2">Baño, corte de pelo y cuidado estético</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudText Typo="Typo.h4" Class="my-6" Color="Color.Primary">Contáctanos</MudText>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-4" Style="border-radius: 12px;">
+                <MudStack>
+                    <MudText Typo="Typo.h6">
+                        <MudIcon Icon="@Icons.Material.Filled.LocationOn" Color="Color.Primary" "mr-2" />
+                        Ubicación
+                    </MudText>
+                    <MudText Typo="Typo.body2">Av. Principal #123, Ciudad</MudText>
+                    <MudDivider "my-3" />
+                    <MudText Typo="Typo.h6">
+                        <MudIcon Icon="@Icons.Material.Filled.Phone" Color="Color.Primary" Class="mr-2" /> Teléfono
+                    </MudText>
+                    <MudText Typo="Typo.body2">+1 (809) 555-0123</MudText>
+                    <MudDivider Class="my-3" />
+                    <MudText Typo="Typo.h6">
+                        <MudIcon Icon="@Icons.Material.Filled.Email" Color="Color.Primary" Class="mr-2" /> Email
+                    </MudText>
+                    <MudText Typo="Typo.body2">contacto@veterinaria.com</MudText>
+                    <MudDivider Class="my-3" />
+                    <MudText Typo="Typo.h6">
+                        <MudIcon Icon="@Icons.Material.Filled.Schedule" Color="Color.Primary" Class="mr-2" /> Horario
+                    </MudText>
+                    <MudText Typo="Typo.body2">Lun - Sáb: 8:00 AM - 8:00 PM</MudText>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-6 text-center"
+                Style="border-radius: 12px; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);">
+                <MudIcon Icon="@Icons.Material.Filled.Pets" Size="Size.Large" Color="Color.Primary" Class="mb-4"
+                    Style="font-size: 60px;" />
+                <MudText Typo="Typo.h5" Color="Color.Default" Class="mb-4">
+                    ¡Agenda una cita hoy!
+                </MudText>
+                @if (!isAuthenticated)
+                {
+                    <MudText Typo="Typo.body1" Color="Color.Default" Class="mb-4">
+                        Regístrate y comienza a gestionar la salud de tus mascotas
+                    </MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" Href="/register">
+                        Registrarse
+                    </MudButton>
+                    <MudText Typo="Typo.body2" Color="Color.Default" Class="mt-3">
+                        ¿Ya tienes cuenta? <MudLink Href="/login" Color="Color.Info">Inicia sesión</MudLink>
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body1" Color="Color.Default" Class="mb-4">
+                        Accede a tu panel de gestión
+                    </MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" Href="/mascotas">
+                        Ir a Mascotas
+                    </MudButton>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private bool isAuthenticated = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // PASO A: SUSCRIPCIÓN DE EVENTOS
+        // Solo nos suscribimos aquí, porque no requiere JS para saber que el evento existe.
+        AuthService.AuthenticationStateChanged += OnAuthStateChanged;
+
+        // *** NO LLAMES AL SERVICIO AQUÍ PORQUE ES MUY TEMPRANO ***
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // PASO B: EJECUCIÓN DE LÓGICA JS Y ESTADO INICIAL
+            // Esto se ejecuta *después* de que el componente ha sido dibujado.
+            isAuthenticated = await AuthService.IsAuthenticatedAsync();
+
+            // Después de obtener el estado inicial, forzamos la actualización visual del componente
+            StateHasChanged();
+        }
+    }
+    private async void OnAuthStateChanged(object sender, EventArgs e)
+    {
+        // Este método se llama automáticamente cuando el servicio emite el evento
+        var newStatus = await AuthService.IsAuthenticatedAsync();
+
+        if (newStatus != isAuthenticated)
+        {
+            isAuthenticated = newStatus;
+            // MUY IMPORTANTE: Forzar la actualización de UI en Blazor
+            StateHasChanged();
+        }
+        
+    }
+    public void Dispose()
+    {
+        // Limpiar las suscripciones para evitar Memory Leaks
+        AuthService.AuthenticationStateChanged -= OnAuthStateChanged;
+    }
+}

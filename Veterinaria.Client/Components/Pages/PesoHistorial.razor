@@ -1,0 +1,96 @@
+@page "/mascotas/{MascotaId:int}/peso"
+@inject IPesoServiceApi PesoService
+@inject IMascotaServiceApi MascotaService
+@inject IAuthServiceApi AuthService
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.MonitorWeight" Class="mr-2" />
+        Historial de Peso - @mascota?.Nombre
+    </MudText>
+
+    @if (mascota != null)
+    {
+        <MudCard Class="mb-4">
+            <MudCardContent>
+                <MudText>Peso actual: <strong>@mascota.Peso kg</strong></MudText>
+            </MudCardContent>
+        </MudCard>
+    }
+
+    <MudPaper Class="pa-4 mb-4">
+        <MudText Typo="Typo.h6" Class="mb-2">Registrar Peso</MudText>
+        <MudGrid>
+            <MudItem xs="12" md="3">
+                <MudNumericField @bind-Value="nuevoPeso.Peso" Label="Peso (kg)" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" md="3">
+                <MudDatePicker Label="Fecha" @bind-Value="nuevoPeso.Fecha" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudTextField @bind-Value="nuevoPeso.Notas" Label="Notas" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="AgregarPeso" Disabled="@creando">
+                    @(creando ? "Guardando..." : "Guardar Peso")
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <MudTable Items="@pesos" Dense="true" Hover="true">
+        <HeaderContent>
+            <MudTh>Fecha</MudTh>
+            <MudTh>Peso (kg)</MudTh>
+            <MudTh>Notas</MudTh>
+            <MudTh>Acciones</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Fecha.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd>@context.Peso.ToString("F2")</MudTd>
+            <MudTd>@context.Notas</MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => Eliminar(context.Id))" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No hay registros de peso.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    [Parameter] public int MascotaId { get; set; }
+
+    private MascotaDto? mascota;
+    private List<PesoHistorialDto> pesos = new();
+    private bool creando;
+    private CrearPesoDto nuevoPeso = new() { Fecha = DateTime.Today };
+
+    protected override async Task OnInitializedAsync()
+    {
+        mascota = await MascotaService.GetByIdAsync(MascotaId);
+        pesos = await PesoService.GetByMascotaIdAsync(MascotaId);
+    }
+
+    private async Task AgregarPeso()
+    {
+        if (nuevoPeso.Peso <= 0) return;
+        creando = true;
+        nuevoPeso.MascotaId = MascotaId;
+        var result = await PesoService.CreateAsync(nuevoPeso);
+        if (result != null)
+        {
+            pesos.Insert(0, result);
+            nuevoPeso = new CrearPesoDto { Fecha = DateTime.Today };
+            if (mascota != null) mascota.Peso = nuevoPeso.Peso;
+        }
+        creando = false;
+    }
+
+    private async Task Eliminar(int id)
+    {
+        if (await PesoService.DeleteAsync(id))
+            pesos = await PesoService.GetByMascotaIdAsync(MascotaId);
+    }
+}

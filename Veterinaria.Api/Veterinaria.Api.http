@@ -1,4 +1,4 @@
-@Veterinaria.Api_HostAddress = http://localhost:5237
+@Veterinaria.Api_HostAddress = https://localhost:5237
 
 GET {{Veterinaria.Api_HostAddress}}/weatherforecast/
 Accept: application/json

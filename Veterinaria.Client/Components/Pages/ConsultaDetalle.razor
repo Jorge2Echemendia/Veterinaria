@@ -1,0 +1,157 @@
+@page "/consultas/{ConsultaId:int}"
+@inject IConsultaServiceApi ConsultaService
+@inject IMedicamentoServiceApi MedicamentoService
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.MedicalInformation" Class="mr-2" />
+        Detalle de Consulta
+    </MudText>
+
+    @if (consulta != null)
+    {
+        <MudCard Class="mb-4">
+            <MudCardContent>
+                <MudGrid>
+                    <MudItem xs="12" md="6">
+                        <MudText><strong>Mascota:</strong> @consulta.MascotaNombre</MudText>
+                        <MudText><strong>Veterinario:</strong> @consulta.VeterinarioNombre</MudText>
+                        <MudText><strong>Fecha:</strong> @consulta.Fecha.ToString("dd/MM/yyyy HH:mm")</MudText>
+                    </MudItem>
+                    <MudItem xs="12" md="6">
+                        <MudText><strong>Tipo:</strong> @consulta.TipoConsultaNombre</MudText>
+                        <MudText>
+                            <strong>Estado:</strong>
+                            <MudChip T="string" Size="Size.Small" Color="@GetColor(consulta.Estado)">@consulta.Estado</MudChip>
+                        </MudText>
+                        <MudText><strong>Precio:</strong> $@consulta.Precio.ToString("N2")</MudText>
+                    </MudItem>
+                    <MudItem xs="12"><MudDivider /></MudItem>
+                    <MudItem xs="12">
+                        <MudText><strong>Motivo:</strong></MudText>
+                        <MudText>@consulta.Motivo</MudText>
+                    </MudItem>
+                    @if (!string.IsNullOrEmpty(consulta.Diagnostico))
+                    {
+                        <MudItem xs="12">
+                            <MudText><strong>Diagnóstico:</strong></MudText>
+                            <MudText>@consulta.Diagnostico</MudText>
+                        </MudItem>
+                    }
+                    @if (!string.IsNullOrEmpty(consulta.Tratamiento))
+                    {
+                        <MudItem xs="12">
+                            <MudText><strong>Tratamiento:</strong></MudText>
+                            <MudText>@consulta.Tratamiento</MudText>
+                        </MudItem>
+                    }
+                    @if (!string.IsNullOrEmpty(consulta.Observaciones))
+                    {
+                        <MudItem xs="12">
+                            <MudText><strong>Observaciones:</strong></MudText>
+                            <MudText>@consulta.Observaciones</MudText>
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudCardContent>
+        </MudCard>
+
+        <MudText Typo="Typo.h5" Class="mb-2">Medicamentos Recetados</MudText>
+
+        @if (userRole == "Veterinario" || userRole == "Administrador")
+        {
+            <MudPaper Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6" Class="mb-2">Agregar Medicamento</MudText>
+                <MudGrid>
+                    <MudItem xs="12" md="3"><MudTextField @bind-Value="nuevoMed.Nombre" Label="Nombre" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" md="3"><MudTextField @bind-Value="nuevoMed.Dosis" Label="Dosis" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" md="2"><MudTextField @bind-Value="nuevoMed.Frecuencia" Label="Frecuencia" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" md="2"><MudTextField @bind-Value="nuevoMed.Duracion" Label="Duración" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" md="2"><MudTextField @bind-Value="nuevoMed.Instrucciones" Label="Instr." Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12"><MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="AgregarMedicamento">Agregar</MudButton></MudItem>
+                </MudGrid>
+            </MudPaper>
+        }
+
+        <MudTable Items="@medicamentos" Dense="true" Hover="true">
+            <HeaderContent>
+                <MudTh>Medicamento</MudTh>
+                <MudTh>Dosis</MudTh>
+                <MudTh>Frecuencia</MudTh>
+                <MudTh>Duración</MudTh>
+                <MudTh>Instrucciones</MudTh>
+                @if (userRole == "Veterinario" || userRole == "Administrador")
+                {
+                    <MudTh>Acciones</MudTh>
+                }
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Nombre</MudTd>
+                <MudTd>@context.Dosis</MudTd>
+                <MudTd>@context.Frecuencia</MudTd>
+                <MudTd>@context.Duracion</MudTd>
+                <MudTd>@context.Instrucciones</MudTd>
+                @if (userRole == "Veterinario" || userRole == "Administrador")
+                {
+                    <MudTd><MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => EliminarMed(context.Id))" /></MudTd>
+                }
+            </RowTemplate>
+            <NoRecordsContent><MudText>No se recetaron medicamentos.</MudText></NoRecordsContent>
+        </MudTable>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Warning">Consulta no encontrada.</MudAlert>
+    }
+</MudContainer>
+
+@code {
+    [Parameter] public int ConsultaId { get; set; }
+
+    private ConsultaDto? consulta;
+    private List<MedicamentoDto> medicamentos = new();
+    private string? userRole;
+    private CrearMedicamentoDto nuevoMed = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        userRole = user?.Rol;
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        consulta = await ConsultaService.GetByIdAsync(ConsultaId);
+        medicamentos = await MedicamentoService.GetByConsultaIdAsync(ConsultaId);
+    }
+
+    private async Task AgregarMedicamento()
+    {
+        if (string.IsNullOrWhiteSpace(nuevoMed.Nombre)) return;
+        nuevoMed.ConsultaId = ConsultaId;
+        var result = await MedicamentoService.CreateAsync(nuevoMed);
+        if (result != null)
+        {
+            medicamentos.Add(result);
+            nuevoMed = new CrearMedicamentoDto();
+        }
+    }
+
+    private async Task EliminarMed(int id)
+    {
+        if (await MedicamentoService.DeleteAsync(id))
+            medicamentos = await MedicamentoService.GetByConsultaIdAsync(ConsultaId);
+    }
+
+    private Color GetColor(string estado) => estado switch
+    {
+        "Completada" => Color.Success,
+        "En_Curso" => Color.Warning,
+        "Cancelada" => Color.Error,
+        _ => Color.Default
+    };
+}

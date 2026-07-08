@@ -1,0 +1,72 @@
+@page "/dashboard-vet"
+@inject IDashboardServiceApi DashboardService
+@inject NavigationManager Navigation
+
+<MudContainer>
+    <MudText Typo="Typo.h4" Class="mb-4">Panel Veterinario</MudText>
+
+    @if (dashboard == null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else
+    {
+        <MudGrid>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3" Color="Color.Warning">@dashboard.CitasPendientesCount</MudText>
+                    <MudText Typo="Typo.body2">Citas Pendientes</MudText>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/citas"))">Gestionar</MudButton>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3">@dashboard.ConsultasHoyCount</MudText>
+                    <MudText Typo="Typo.body2">Consultas Hoy</MudText>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/consultas"))">Ver</MudButton>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3">@dashboard.MascotasAtendidasCount</MudText>
+                    <MudText Typo="Typo.body2">Mascotas Atendidas</MudText>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="pa-4 text-center">
+                    <MudText Typo="Typo.h3">@dashboard.MensajesNoLeidosCount</MudText>
+                    <MudText Typo="Typo.body2">Mensajes</MudText>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/mensajes"))">Ver</MudButton>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        @if (dashboard.CitasPendientes?.Any() == true)
+        {
+            <MudText Typo="Typo.h5" Class="mt-4 mb-2">Citas Pendientes</MudText>
+            <MudTable Items="@dashboard.CitasPendientes" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Mascota</MudTh>
+                    <MudTh>Cliente</MudTh>
+                    <MudTh>Fecha</MudTh>
+                    <MudTh>Motivo</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.MascotaNombre</MudTd>
+                    <MudTd>@context.ClienteNombre</MudTd>
+                    <MudTd>@context.FechaSolicitada.ToString("dd/MM/yyyy")</MudTd>
+                    <MudTd>@context.Motivo</MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    }
+</MudContainer>
+
+@code {
+    private DashboardVeterinarioDto? dashboard;
+
+    protected override async Task OnInitializedAsync()
+    {
+        dashboard = await DashboardService.GetDashboardVeterinarioAsync();
+    }
+}

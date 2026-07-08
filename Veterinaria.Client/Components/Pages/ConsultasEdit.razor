@@ -1,0 +1,240 @@
+@page "/consultas/editar/{Id:int?}"
+@inject IConsultaServiceApi ConsultaService
+@inject IMascotaServiceApi MascotaService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>@(Id.HasValue ? "Editar Consulta" : "Nueva Consulta") - Veterinaria</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <MudPaper Elevation="2" Class="pa-6">
+        <MudText Typo="Typo.h5" Class="mb-4">
+            @(Id.HasValue ? "Editar Consulta" : "Nueva Consulta")
+        </MudText>
+
+        <MudForm @ref="form" @bind-IsValid="isValid">
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="fecha"
+                                   Label="Fecha"
+                                   Variant="Variant.Outlined"
+                                   Required="true"
+                                   Class="mb-3" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTimePicker @bind-Time="hora"
+                                   Label="Hora"
+                                   Variant="Variant.Outlined"
+                                   Class="mb-3" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="int" @bind-Value="consulta.MascotaId" 
+                               Label="Mascota" 
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               Class="mb-3">
+                        @foreach (var m in mascotas)
+                        {
+                            <MudSelectItem T="int" Value="m.Id">@m.Nombre</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="int" @bind-Value="consulta.TipoConsultaId" 
+                               Label="Tipo de Consulta" 
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               Class="mb-3">
+                        <MudSelectItem T="int" Value="1">Consulta General</MudSelectItem>
+                        <MudSelectItem T="int" Value="2">Emergencia</MudSelectItem>
+                        <MudSelectItem T="int" Value="3">Cirugía</MudSelectItem>
+                        <MudSelectItem T="int" Value="4">Vacunación</MudSelectItem>
+                        <MudSelectItem T="int" Value="5">Control</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudNumericField T="decimal" 
+                                     @bind-Value="consulta.Precio" 
+                                     Label="Precio ($)" 
+                                     Variant="Variant.Outlined"
+                                     Min="0"
+                                     Decimals="2"
+                                     Class="mb-3" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField T="string" 
+                                  @bind-Value="consulta.Motivo" 
+                                  Label="Motivo de la Consulta" 
+                                  Variant="Variant.Outlined"
+                                  Lines="2"
+                                  Required="true"
+                                  Class="mb-3" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField T="string" 
+                                  @bind-Value="consulta.Diagnostico" 
+                                  Label="Diagnóstico" 
+                                  Variant="Variant.Outlined"
+                                  Lines="2"
+                                  Class="mb-3" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField T="string" 
+                                  @bind-Value="consulta.Tratamiento" 
+                                  Label="Tratamiento" 
+                                  Variant="Variant.Outlined"
+                                  Lines="2"
+                                  Class="mb-3" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField T="string" 
+                                  @bind-Value="consulta.Observaciones" 
+                                  Label="Observaciones" 
+                                  Variant="Variant.Outlined"
+                                  Lines="3"
+                                  Class="mb-3" />
+                </MudItem>
+            </MudGrid>
+
+            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-4">
+                <MudButton Variant="Variant.Outlined" 
+                           Color="Color.Default" 
+                           OnClick="Cancelar">
+                    Cancelar
+                </MudButton>
+                <MudButton Variant="Variant.Filled" 
+                           Color="Color.Primary"
+                           Disabled="@(!isValid || isSaving)"
+                           OnClick="Guardar">
+                    @if (isSaving)
+                    {
+                        <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                    }
+                    @(Id.HasValue ? "Actualizar" : "Crear")
+                </MudButton>
+            </MudStack>
+        </MudForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    private MudForm? form;
+    private ConsultaDto consulta = new();
+    private List<MascotaDto> mascotas = new();
+    private DateTime? fecha = DateTime.Today;
+    private TimeSpan? hora = TimeSpan.FromHours(DateTime.Now.Hour);
+    private bool isValid;
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarMascotas();
+        if (Id.HasValue)
+        {
+            await CargarConsulta();
+        }
+    }
+
+    private async Task CargarMascotas()
+    {
+        try
+        {
+            var mascotasResult = await MascotaService.GetAllAsync();
+            if (mascotasResult != null)
+                mascotas = mascotasResult;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar datos: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task CargarConsulta()
+    {
+        try
+        {
+            var result = await ConsultaService.GetByIdAsync(Id.Value);
+            if (result != null)
+            {
+                consulta = result;
+                fecha = result.Fecha;
+                hora = result.Fecha.TimeOfDay;
+            }
+            else
+            {
+                Snackbar.Add("Consulta no encontrada", Severity.Error);
+                Navigation.NavigateTo("/consultas");
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task Guardar()
+    {
+        if (form != null)
+        {
+            await form.Validate();
+            if (!form.IsValid) return;
+        }
+
+        isSaving = true;
+        try
+        {
+            consulta.Fecha = fecha?.Date ?? DateTime.Today;
+            if (hora.HasValue)
+                consulta.Fecha = consulta.Fecha.Add(hora.Value);
+
+            bool success;
+            if (Id.HasValue)
+            {
+                success = await ConsultaService.UpdateAsync(Id.Value, consulta);
+                if (success)
+                {
+                    Snackbar.Add("Consulta actualizada correctamente", Severity.Success);
+                    Navigation.NavigateTo("/consultas");
+                }
+                else
+                {
+                    Snackbar.Add("Error al actualizar la consulta", Severity.Error);
+                }
+            }
+            else
+            {
+                var result = await ConsultaService.CreateAsync(consulta);
+                if (result != null)
+                {
+                    Snackbar.Add("Consulta creada correctamente", Severity.Success);
+                    Navigation.NavigateTo("/consultas");
+                }
+                else
+                {
+                    Snackbar.Add("Error al crear la consulta", Severity.Error);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void Cancelar()
+    {
+        Navigation.NavigateTo("/consultas");
+    }
+}

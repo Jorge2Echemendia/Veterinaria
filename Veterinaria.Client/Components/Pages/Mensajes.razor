@@ -1,0 +1,171 @@
+@page "/mensajes"
+@using Veterinaria.Application.DTOs.Mensaje
+@inject IMensajeServiceApi MensajeService
+@inject IAuthServiceApi AuthService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Mensajes - Veterinaria</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.Mail" Class="mr-2" />
+        @if (userRole == "Veterinario")
+        {
+            <span>Bandeja de Entrada</span>
+        }
+        else
+        {
+            <span>Mis Mensajes</span>
+        }
+    </MudText>
+
+    @if (isLoading)
+    {
+        <MudProgressCircular Indeterminate="true" Class="mx-auto" />
+    }
+    else if (!mensajes.Any())
+    {
+        <MudPaper Elevation="1" Class="pa-8 text-center">
+            <MudIcon Icon="@Icons.Material.Filled.MailOutline" Size="Size.Large" />
+            <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mt-4">
+                No hay mensajes
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <MudPaper Elevation="1">
+            @foreach (var msg in mensajes)
+            {
+                <MudExpansionPanel Class="pa-2" Style="border-bottom: 1px solid #e0e0e0;">
+                    <TitleContent>
+                        <MudText Typo="Typo.body1" Class="d-flex align-center">
+                            <MudChip T="string" Size="Size.Small" Color="@(msg.Respondido ? Color.Success : Color.Warning)" Class="mr-2">
+                                @(msg.Respondido ? "Respondido" : "Pendiente")
+                            </MudChip>
+                            <strong>@(userRole == "Veterinario" ? msg.RemitenteNombre : "Tú")</strong>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="ml-2">@msg.TipoConsulta</MudChip>
+                            <MudSpacer />
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @msg.FechaEnvio.ToString("dd/MM/yyyy HH:mm")
+                            </MudText>
+                        </MudText>
+                    </TitleContent>
+                    <ChildContent>
+                        <MudText Typo="Typo.body2" Class="mt-2 mb-2 pa-4 mud-theme-primary" Style="border-radius: 8px;">
+                            @msg.MensajeTexto
+                        </MudText>
+
+                        @if (msg.Respondido)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-1">
+                                <MudIcon Icon="@Icons.Material.Filled.Reply" Size="Size.Small" Class="mr-1" />
+                                Respuesta del @(userRole == "Cliente" ? "veterinario" : "cliente")
+                            </MudText>
+                            <MudPaper Elevation="0" Class="pa-4" Style="background-color: var(--mud-palette-success-hover); border-radius: 8px;">
+                                <MudText Typo="Typo.body2">@msg.Respuesta</MudText>
+                                @if (msg.FechaRespuesta.HasValue)
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                                        @msg.FechaRespuesta.Value.ToString("dd/MM/yyyy HH:mm")
+                                    </MudText>
+                                }
+                            </MudPaper>
+                        }
+
+                        @if (userRole == "Veterinario" && !msg.Respondido && msg.DestinatarioId == userId)
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                      StartIcon="@Icons.Material.Filled.Reply" Class="mt-2"
+                                      OnClick="@(() => AbrirResponder(msg))">
+                                Responder
+                            </MudButton>
+                        }
+                    </ChildContent>
+                </MudExpansionPanel>
+            }
+        </MudPaper>
+    }
+</MudContainer>
+
+<MudDialog @bind-Visible="_dialogVisible">
+    <DialogContent>
+        <MudText Typo="Typo.h6" Class="mb-4">Responder a @_mensajeSeleccionado?.RemitenteNombre</MudText>
+        <MudPaper Elevation="0" Class="pa-3 mb-4 mud-theme-primary" Style="border-radius: 8px;">
+            <MudText Typo="Typo.body2">@_mensajeSeleccionado?.MensajeTexto</MudText>
+        </MudPaper>
+        <MudTextField T="string" @bind-Value="_respuestaTexto"
+                      Label="Tu respuesta"
+                      Variant="Variant.Outlined"
+                      Lines="4"
+                      Required="true"
+                      RequiredError="La respuesta es obligatoria" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="@(() => _dialogVisible = false)">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="string.IsNullOrWhiteSpace(_respuestaTexto)"
+                   OnClick="@ResponderMensaje">Enviar Respuesta</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<MensajeDto> mensajes = new();
+    private string? userRole;
+    private int userId;
+    private bool isLoading = true;
+
+    private bool _dialogVisible;
+    private MensajeDto? _mensajeSeleccionado;
+    private string _respuestaTexto = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        userRole = user?.Rol;
+        userId = user?.Id ?? 0;
+        await CargarMensajes();
+    }
+
+    private async Task CargarMensajes()
+    {
+        isLoading = true;
+        try
+        {
+            mensajes = userRole switch
+            {
+                "Veterinario" => await MensajeService.GetMensajesVeterinarioAsync(),
+                _ => await MensajeService.GetMensajesClienteAsync()
+            };
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar mensajes: {ex.Message}", Severity.Error);
+        }
+        isLoading = false;
+    }
+
+    private void AbrirResponder(MensajeDto msg)
+    {
+        _mensajeSeleccionado = msg;
+        _respuestaTexto = string.Empty;
+        _dialogVisible = true;
+    }
+
+    private async Task ResponderMensaje()
+    {
+        if (_mensajeSeleccionado == null || string.IsNullOrWhiteSpace(_respuestaTexto)) return;
+
+        var result = await MensajeService.ResponderAsync(_mensajeSeleccionado.Id, _respuestaTexto);
+        if (result != null)
+        {
+            Snackbar.Add("Respuesta enviada correctamente", Severity.Success);
+            _dialogVisible = false;
+            await CargarMensajes();
+        }
+        else
+        {
+            Snackbar.Add("Error al enviar respuesta", Severity.Error);
+        }
+    }
+}
