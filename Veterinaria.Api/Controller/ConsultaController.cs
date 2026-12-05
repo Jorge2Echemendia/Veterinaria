@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Veterinaria.API.Hubs;
+using Veterinaria.API.Security;
 using Veterinaria.Application.DTOs.Consulta;
 using Veterinaria.Application.Interfaces;
 using Veterinaria.Application.Interface;
@@ -23,11 +24,12 @@ public class ConsultasController : ControllerBase
     private readonly INotificacionService _notificacionService;
     private readonly IHubContext<NotificationHub> _hubContext;
     private readonly ILogger<ConsultasController> _logger;
+    private readonly CurrentUserAccess _access;
 
     public ConsultasController(IConsultaService consultaService, IVeterinarioInterface veterinarioRepository,
         IClienteRepository clienteRepository, IMascotaInterface mascotaRepository,
         INotificacionService notificacionService, IHubContext<NotificationHub> hubContext,
-        ILogger<ConsultasController> logger)
+        ILogger<ConsultasController> logger, CurrentUserAccess access)
     {
         _consultaService = consultaService;
         _veterinarioRepository = veterinarioRepository;
@@ -36,6 +38,7 @@ public class ConsultasController : ControllerBase
         _notificacionService = notificacionService;
         _hubContext = hubContext;
         _logger = logger;
+        _access = access;
     }
 
     [HttpGet]
@@ -88,6 +91,11 @@ public class ConsultasController : ControllerBase
             var consulta = await _consultaService.GetConsultaByIdAsync(id);
             if (consulta == null)
                 return NotFound($"No se encontró la consulta con ID {id}");
+
+            // Un cliente solo ve las consultas de sus mascotas; el personal ve todas.
+            if (!await _access.CanAccessMascotaAsync(consulta.MascotaId))
+                return Forbid();
+
             return Ok(consulta);
         }
         catch (ArgumentException ex)
@@ -106,6 +114,9 @@ public class ConsultasController : ControllerBase
     {
         try
         {
+            if (!await _access.CanAccessMascotaAsync(mascotaId))
+                return Forbid();
+
             var consultas = await _consultaService.GetConsultasByMascotaAsync(mascotaId);
             return Ok(consultas);
         }
@@ -121,10 +132,15 @@ public class ConsultasController : ControllerBase
     }
 
     [HttpGet("veterinario/{veterinarioId}")]
+    [Authorize(Roles = "Veterinario,Administrador")]
     public async Task<ActionResult<IEnumerable<ConsultaDto>>> GetByVeterinario(int veterinarioId)
     {
         try
         {
+            // Un veterinario solo consulta su propia agenda; el administrador ve todo.
+            if (!await _access.CanManageVeterinarioAsync(veterinarioId))
+                return Forbid();
+
             var consultas = await _consultaService.GetConsultasByVeterinarioAsync(veterinarioId);
             return Ok(consultas);
         }
@@ -140,6 +156,7 @@ public class ConsultasController : ControllerBase
     }
 
     [HttpGet("tipo/{tipoConsultaId}")]
+    [Authorize(Roles = "Veterinario,Administrador")]
     public async Task<ActionResult<IEnumerable<ConsultaDto>>> GetByTipoConsulta(int tipoConsultaId)
     {
         try
@@ -202,7 +219,7 @@ public class ConsultasController : ControllerBase
     }
 
     [HttpPut("actualizar/{id}")]
-    [Authorize(Roles = "Veterinario")]
+    [Authorize(Roles = "Veterinario,Administrador")]
     public async Task<IActionResult> Update(int id, ConsultaDto consultaDto)
     {
         try
@@ -211,6 +228,10 @@ public class ConsultasController : ControllerBase
             var consultaExistente = await _consultaService.GetConsultaByIdAsync(id);
             if (consultaExistente == null)
                 return NotFound($"No se encontró la consulta con ID {id}");
+
+            // Solo el veterinario autor de la consulta (o un administrador) puede editarla.
+            if (!await _access.CanManageVeterinarioAsync(consultaExistente.VeterinarioId))
+                return Forbid();
 
             await _consultaService.UpdateConsultaAsync(consultaDto);
 
@@ -252,6 +273,10 @@ public class ConsultasController : ControllerBase
             var consultaExistente = await _consultaService.GetConsultaByIdAsync(id);
             if (consultaExistente == null)
                 return NotFound($"No se encontró la consulta con ID {id}");
+
+            // Solo el veterinario autor de la consulta (o un administrador) puede eliminarla.
+            if (!await _access.CanManageVeterinarioAsync(consultaExistente.VeterinarioId))
+                return Forbid();
 
             await _consultaService.DeleteConsultaAsync(id);
 

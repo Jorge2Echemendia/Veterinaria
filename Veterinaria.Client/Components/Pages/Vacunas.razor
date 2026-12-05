@@ -1,71 +1,142 @@
 @page "/mascotas/{MascotaId:int}/vacunas"
+@attribute [RequiresLogin]
 @inject IVacunaServiceApi VacunaService
 @inject IMascotaServiceApi MascotaService
 @inject IAuthServiceApi AuthService
 @inject NavigationManager Navigation
 
-<MudContainer>
-    <MudText Typo="Typo.h4" Class="mb-4">
-        <MudIcon Icon="@Icons.Material.Filled.Vaccines" Class="mr-2" />
-        Vacunas - @mascota?.Nombre
-    </MudText>
+<PageTitle>Vacunas — VetCare</PageTitle>
 
-    @if (userRole == "Veterinario" || userRole == "Administrador")
-    {
-        <MudPaper Class="pa-4 mb-4">
-            <MudText Typo="Typo.h6" Class="mb-2">Registrar Vacuna</MudText>
-            <MudGrid>
-                <MudItem xs="12" md="4">
-                    <MudTextField @bind-Value="nuevaVacuna.Nombre" Label="Nombre" Variant="Variant.Outlined" />
-                </MudItem>
-                <MudItem xs="12" md="3">
-                    <MudDatePicker Label="Fecha aplicación" @bind-Value="nuevaVacuna.FechaAplicacion" Variant="Variant.Outlined" />
-                </MudItem>
-                <MudItem xs="12" md="3">
-                    <MudDatePicker Label="Próxima dosis" @bind-Value="nuevaVacuna.FechaProxima" Variant="Variant.Outlined" />
-                </MudItem>
-                <MudItem xs="12" md="2">
-                    <MudTextField @bind-Value="nuevaVacuna.Lote" Label="Lote" Variant="Variant.Outlined" />
-                </MudItem>
-                <MudItem xs="12">
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="AgregarVacuna" Disabled="@creando">
-                        @(creando ? "Guardando..." : "Guardar Vacuna")
-                    </MudButton>
-                </MudItem>
-            </MudGrid>
-        </MudPaper>
-    }
+<PageHeader Eyebrow="Prevención" Title="@($"Vacunas de {mascota?.Nombre ?? "la mascota"}")"
+            Subtitle="Calendario de vacunación y próximos refuerzos.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" Href="/mascotas">
+            Volver
+        </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.MonitorWeight"
+                   Href="@($"/mascotas/{MascotaId}/peso")">
+            Ver peso
+        </MudButton>
+    </Actions>
+</PageHeader>
 
-    <MudTable Items="@vacunas" Dense="true" Hover="true">
+<MudGrid Spacing="3">
+    <MudItem xs="12" sm="6" lg="3">
+        <StatCard Icon="@Icons.Material.Rounded.Vaccines" Tone="violet" Label="Vacunas registradas"
+                  Value="@vacunas.Count.ToString()" />
+    </MudItem>
+    <MudItem xs="12" sm="6" lg="3">
+        <StatCard Icon="@Icons.Material.Rounded.EventRepeat" Tone="amber" Label="Próximos refuerzos"
+                  Value="@vacunas.Count(v => v.FechaProxima.HasValue).ToString()" />
+    </MudItem>
+    <MudItem xs="12" sm="6" lg="3">
+        <StatCard Icon="@Icons.Material.Rounded.Pets" Tone="cyan" Label="Paciente"
+                  Value="@(mascota?.Nombre ?? "—")" />
+    </MudItem>
+    <MudItem xs="12" sm="6" lg="3">
+        <StatCard Icon="@Icons.Material.Rounded.MonitorWeight" Tone="emerald" Label="Peso actual"
+                  Value="@(mascota != null ? $"{mascota.Peso:0.0} kg" : "—")" />
+    </MudItem>
+</MudGrid>
+
+@if (userRole is "Veterinario" or "Administrador")
+{
+    <div class="surface-card card-pad mt-4 mb-4">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Registrar vacuna</h2>
+                <p class="card-sub">Añade la dosis aplicada y la fecha del próximo refuerzo</p>
+            </div>
+        </div>
+
+        <MudGrid Spacing="2">
+            <MudItem xs="12" md="4">
+                <MudTextField @bind-Value="nuevaVacuna.Nombre" Label="Nombre de la vacuna"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudDatePicker Label="Fecha de aplicación" @bind-Value="nuevaVacuna.FechaAplicacion"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudDatePicker Label="Próxima dosis" @bind-Value="nuevaVacuna.FechaProxima"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12" md="2">
+                <MudTextField @bind-Value="nuevaVacuna.Lote" Label="Lote"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.Add"
+                           OnClick="AgregarVacuna" Disabled="@creando">
+                    @(creando ? "Guardando…" : "Guardar vacuna")
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </div>
+}
+
+<div class="surface-card card-pad">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title">Calendario de vacunación</h2>
+            <p class="card-sub">Historial completo de dosis aplicadas</p>
+        </div>
+        <span class="pill">@vacunas.Count</span>
+    </div>
+
+    <MudTable Items="@vacunas" Hover="true" Elevation="0" Class="bg-transparent" Breakpoint="Breakpoint.Sm">
         <HeaderContent>
             <MudTh>Vacuna</MudTh>
-            <MudTh>Fecha Aplicación</MudTh>
-            <MudTh>Próxima Dosis</MudTh>
+            <MudTh>Aplicada</MudTh>
+            <MudTh>Próxima dosis</MudTh>
             <MudTh>Lote</MudTh>
             <MudTh>Veterinario</MudTh>
-            @if (userRole == "Veterinario" || userRole == "Administrador")
+            @if (userRole is "Veterinario" or "Administrador")
             {
-                <MudTh>Acciones</MudTh>
+                <MudTh></MudTh>
             }
         </HeaderContent>
         <RowTemplate>
-            <MudTd>@context.Nombre</MudTd>
-            <MudTd>@context.FechaAplicacion.ToString("dd/MM/yyyy")</MudTd>
-            <MudTd>@context.FechaProxima?.ToString("dd/MM/yyyy")</MudTd>
-            <MudTd>@context.Lote</MudTd>
-            <MudTd>@context.Veterinario</MudTd>
-            @if (userRole == "Veterinario" || userRole == "Administrador")
+            <MudTd DataLabel="Vacuna">
+                <div class="d-flex align-center" style="gap:10px;">
+                    <span class="icon-tile tone-violet" style="width:32px;height:32px;border-radius:10px;">
+                        <MudIcon Icon="@Icons.Material.Rounded.Vaccines" />
+                    </span>
+                    <span style="font-weight:600;">@context.Nombre</span>
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Aplicada"><span class="muted">@context.FechaAplicacion.ToString("dd/MM/yyyy")</span></MudTd>
+            <MudTd DataLabel="Próxima dosis">
+                @if (context.FechaProxima.HasValue)
+                {
+                    <span class="pill soft-amber">@context.FechaProxima.Value.ToString("dd/MM/yyyy")</span>
+                }
+                else
+                {
+                    <span class="faint">—</span>
+                }
+            </MudTd>
+            <MudTd DataLabel="Lote"><span class="muted">@(string.IsNullOrWhiteSpace(context.Lote) ? "—" : context.Lote)</span></MudTd>
+            <MudTd DataLabel="Veterinario"><span class="muted">@(string.IsNullOrWhiteSpace(context.Veterinario) ? "—" : context.Veterinario)</span></MudTd>
+            @if (userRole is "Veterinario" or "Administrador")
             {
-                <MudTd>
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => Eliminar(context.Id))" />
+                <MudTd DataLabel="Acciones">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small"
+                                   title="Eliminar" OnClick="@(() => Eliminar(context.Id))" />
                 </MudTd>
             }
         </RowTemplate>
         <NoRecordsContent>
-            <MudText>No hay vacunas registradas para esta mascota.</MudText>
+            <EmptyState Icon="@Icons.Material.Rounded.Vaccines" Tone="violet"
+                        Title="Sin vacunas registradas"
+                        Text="Registra la primera dosis para iniciar el calendario." />
         </NoRecordsContent>
     </MudTable>
-</MudContainer>
+</div>
 
 @code {
     [Parameter] public int MascotaId { get; set; }

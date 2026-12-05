@@ -1,0 +1,34 @@
+@* Tarjeta de métrica con icono, valor y enlace de acción *@
+
+<div class="surface-card stat-card is-hoverable h-100">
+    <div class="stat-top">
+        <span class="icon-tile tone-@Tone">
+            <MudIcon Icon="@Icon" />
+        </span>
+        @if (!string.IsNullOrWhiteSpace(Hint))
+        {
+            <span class="pill">@Hint</span>
+        }
+    </div>
+
+    <div class="stat-value">@Value</div>
+    <div class="stat-label">@Label</div>
+
+    @if (!string.IsNullOrWhiteSpace(Href))
+    {
+        <a class="stat-link" href="@Href">
+            @(LinkText ?? "Ver detalle")
+            <MudIcon Icon="@Icons.Material.Rounded.ArrowOutward" />
+        </a>
+    }
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = Icons.Material.Rounded.Insights;
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "0";
+    [Parameter] public string Tone { get; set; } = "violet";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string? LinkText { get; set; }
+}

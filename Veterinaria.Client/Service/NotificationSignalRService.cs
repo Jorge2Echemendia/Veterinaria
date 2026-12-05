@@ -7,12 +7,14 @@ public class NotificationSignalRService : IAsyncDisposable
 {
     private HubConnection? _hubConnection;
     private readonly string _hubUrl;
+    private readonly ILogger<NotificationSignalRService> _logger;
     private string? _currentToken;
     public event Action<NotificacionDto>? OnNotificationReceived;
 
-    public NotificationSignalRService(IConfiguration configuration)
+    public NotificationSignalRService(IConfiguration configuration, ILogger<NotificationSignalRService> logger)
     {
         _hubUrl = "https://localhost:5237/hubs/notificaciones";
+        _logger = logger;
     }
 
     public async Task StartAsync(string token)
@@ -44,7 +46,7 @@ public class NotificationSignalRService : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Error al conectar SignalR: {ex.Message}");
+            _logger.LogWarning(ex, "No se pudo conectar al hub de notificaciones");
         }
     }
 
@@ -56,7 +58,10 @@ public class NotificationSignalRService : IAsyncDisposable
             {
                 await _hubConnection.StopAsync();
             }
-            catch { }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Error al detener la conexión de notificaciones");
+            }
             await _hubConnection.DisposeAsync();
             _hubConnection = null;
         }

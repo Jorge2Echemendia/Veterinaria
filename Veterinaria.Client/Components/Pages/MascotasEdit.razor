@@ -1,103 +1,118 @@
 @page "/mascotas/new/{Id:int?}"
+@attribute [RequiresLogin]
 @inject IMascotaServiceApi MascotaService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>@(Id.HasValue ? "Editar Mascota" : "Nueva Mascota") - Veterinaria</PageTitle>
+<PageTitle>@(Id.HasValue ? "Editar mascota — VetCare" : "Nueva mascota — VetCare")</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-4">
-    <MudPaper Elevation="2" Class="pa-6">
-        <MudText Typo="Typo.h5" Class="mb-4">
-            @(Id.HasValue ? "Editar Mascota" : "Nueva Mascota")
-        </MudText>
+<PageHeader Eyebrow="@(Id.HasValue ? "Paciente" : "Nuevo paciente")"
+            Title="@(Id.HasValue ? "Editar mascota" : "Registrar mascota")"
+            Subtitle="Los datos clínicos ayudan al equipo veterinario a dar un mejor seguimiento.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" OnClick="Cancelar">
+            Cancelar
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<div class="split-2">
+    <div class="surface-card card-pad">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Datos de la mascota</h2>
+                <p class="card-sub">Nombre, especie y medidas básicas</p>
+            </div>
+        </div>
 
         <MudForm @ref="form" @bind-IsValid="isValid">
-            <MudGrid>
+            <MudGrid Spacing="2">
                 <MudItem xs="12" sm="6">
-                    <MudTextField T="string" 
-                                  @bind-Value="mascota.Nombre" 
-                                  Label="Nombre" 
+                    <MudTextField T="string" @bind-Value="mascota.Nombre" Label="Nombre"
                                   Variant="Variant.Outlined"
-                                  Required="true"
-                                  RequiredError="El nombre es requerido"
-                                  Class="mb-3" />
+                                  Required="true" RequiredError="El nombre es requerido" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudTextField T="string" 
-                                  @bind-Value="mascota.Raza" 
-                                  Label="Raza" 
-                                  Variant="Variant.Outlined"
-                                  Class="mb-3" />
+                    <MudTextField T="string" @bind-Value="mascota.Raza" Label="Raza"
+                                  Variant="Variant.Outlined" />
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudSelect T="int" @bind-Value="mascota.EspecieId" 
-                               Label="Especie" 
+                    <MudSelect T="int?" @bind-Value="EspecieSeleccionada" Label="Especie"
                                Variant="Variant.Outlined"
-                               Required="true"
-                               RequiredError="La especie es requerida"
-                               Class="mb-3">
-                        <MudSelectItem T="int" Value="1">Perro</MudSelectItem>
-                        <MudSelectItem T="int" Value="2">Gato</MudSelectItem>
-                        <MudSelectItem T="int" Value="3">Ave</MudSelectItem>
-                        <MudSelectItem T="int" Value="4">Reptil</MudSelectItem>
-                        <MudSelectItem T="int" Value="5">Otro</MudSelectItem>
+                               Required="true" RequiredError="La especie es requerida">
+                        <MudSelectItem T="int?" Value="1">Perro</MudSelectItem>
+                        <MudSelectItem T="int?" Value="2">Gato</MudSelectItem>
+                        <MudSelectItem T="int?" Value="3">Ave</MudSelectItem>
+                        <MudSelectItem T="int?" Value="4">Reptil</MudSelectItem>
+                        <MudSelectItem T="int?" Value="5">Otro</MudSelectItem>
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudSelect T="string" @bind-Value="mascota.Sexo" 
-                               Label="Sexo" 
+                    <MudSelect T="string" @bind-Value="mascota.Sexo" Label="Sexo"
                                Variant="Variant.Outlined"
-                               Required="true"
-                               RequiredError="El sexo es requerido"
-                               Class="mb-3">
+                               Required="true" RequiredError="El sexo es requerido">
                         <MudSelectItem T="string" Value="@("M")">Macho</MudSelectItem>
                         <MudSelectItem T="string" Value="@("F")">Hembra</MudSelectItem>
                     </MudSelect>
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudNumericField T="int" 
-                                     @bind-Value="mascota.Edad" 
-                                     Label="Edad (años)" 
-                                     Variant="Variant.Outlined"
-                                     Required="true"
-                                     Min="0"
-                                     Class="mb-3" />
+                    <MudNumericField T="int" @bind-Value="mascota.Edad" Label="Edad (años)"
+                                     Variant="Variant.Outlined" Required="true" Min="0" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudNumericField T="double" 
-                                     @bind-Value="peso" 
-                                     Label="Peso (kg)" 
-                                     Variant="Variant.Outlined"
-                                     Required="true"
-                                     Min="0.1"
-                                     Decimals="2"
-                                     Class="mb-3" />
+                    <MudNumericField T="double" @bind-Value="peso" Label="Peso (kg)"
+                                     Variant="Variant.Outlined" Required="true" Min="0.1" Decimals="2" />
                 </MudItem>
-
             </MudGrid>
 
-            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-4">
-                <MudButton Variant="Variant.Outlined" 
-                           Color="Color.Default" 
-                           OnClick="Cancelar">
+            <div class="form-actions">
+                <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancelar">
                     Cancelar
                 </MudButton>
-                <MudButton Variant="Variant.Filled" 
-                           Color="Color.Primary"
-                           Disabled="@(!isValid || isSaving)"
-                           OnClick="Guardar">
-                    @if (isSaving)
-                    {
-                        <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
-                    }
-                    @(Id.HasValue ? "Actualizar" : "Crear")
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.Check"
+                           Disabled="@(!isValid || isSaving)" OnClick="Guardar">
+                    @(Id.HasValue ? "Guardar cambios" : "Crear mascota")
                 </MudButton>
-            </MudStack>
+            </div>
         </MudForm>
-    </MudPaper>
-</MudContainer>
+    </div>
+
+    <aside class="surface-card card-pad">
+        <div class="d-flex align-center" style="gap:14px;">
+            <PetAvatar Nombre="@mascota.Nombre" Seed="@(Id ?? 0)" />
+            <div>
+                <p class="card-title" style="font-size:1rem;">@(string.IsNullOrWhiteSpace(mascota.Nombre) ? "Nueva mascota" : mascota.Nombre)</p>
+                <p class="card-sub" style="margin:2px 0 0;">@EspecieTexto@(string.IsNullOrWhiteSpace(mascota.Raza) ? "" : $" · {mascota.Raza}")</p>
+            </div>
+        </div>
+
+        <div class="divider-soft"></div>
+
+        <div class="detail-grid">
+            <div class="detail-item">
+                <div class="label">Edad</div>
+                <div class="value">@(mascota.Edad > 0 ? $"{mascota.Edad} años" : "—")</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Peso</div>
+                <div class="value">@(peso > 0 ? $"{peso:0.00} kg" : "—")</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Sexo</div>
+                <div class="value">@(mascota.Sexo == "M" ? "Macho" : mascota.Sexo == "F" ? "Hembra" : "—")</div>
+            </div>
+        </div>
+
+        <div class="soft-note mt-4">
+            <MudIcon Icon="@Icons.Material.Rounded.Info" />
+            <span>Podrás añadir vacunas, peso e historial médico después de guardar la ficha.</span>
+        </div>
+    </aside>
+</div>
 
 @code {
     [Parameter]
@@ -109,9 +124,24 @@
     private bool isValid;
     private bool isSaving;
 
+    private int? EspecieSeleccionada
+    {
+        get => mascota.EspecieId == 0 ? null : mascota.EspecieId;
+        set => mascota.EspecieId = value ?? 0;
+    }
+
+    private string EspecieTexto => mascota.EspecieId switch
+    {
+        1 => "Perro",
+        2 => "Gato",
+        3 => "Ave",
+        4 => "Reptil",
+        5 => "Otro",
+        _ => "Sin especie"
+    };
+
     protected override async Task OnInitializedAsync()
     {
-         Console.WriteLine($"HasValue:{Id.HasValue}");
         if (Id.HasValue)
         {
             await CargarMascota();

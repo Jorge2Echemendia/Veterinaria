@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity.Data;
 using Veterinaria.Application.DTOs.Auth;
 
 namespace Veterinaria.Client.Interface;
@@ -10,8 +9,9 @@ public interface IAuthServiceApi
     Task LogoutAsync();
     Task<bool> IsAuthenticatedAsync();
 
-    Task<bool> ResetPasswordAsync(string email, string newPassword);
-    Task<bool> CheckEmailAsync(string email);
+    Task<bool> ChangePasswordAsync(string currentPassword, string newPassword);
+    Task<string?> ResetPasswordAsAdminAsync(int userId);
+    Task<UserDto?> CreateVeterinarioAsync(CrearVeterinarioDto dto);
     Task<UserDto?> GetUserAsync(int id);
     Task<UserDto?> GetCurrentUserAsync();
     Task<bool> UpdateUserAsync(UserDto userDto);

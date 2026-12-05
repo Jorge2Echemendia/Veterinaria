@@ -5,6 +5,7 @@ using Veterinaria.API.Hubs;
 using Veterinaria.Application.Interface;
 using Veterinaria.Application.DTOs.Notificacion;
 using Veterinaria.Domain.Enums;
+using Veterinaria.Domain.Interface;
 using Veterinaria.Domain.Repositories;
 
 namespace Veterinaria.API.Controllers;
@@ -16,14 +17,17 @@ public class NotificacionController : ControllerBase
 {
     private readonly INotificacionService _notificacionService;
     private readonly IVeterinarioInterface _veterinarioRepository;
+    private readonly INotificacionInterface _notificacionRepository;
     private readonly IHubContext<NotificationHub> _hubContext;
     private readonly ILogger<NotificacionController> _logger;
 
     public NotificacionController(INotificacionService notificacionService, IVeterinarioInterface veterinarioRepository,
-        IHubContext<NotificationHub> hubContext, ILogger<NotificacionController> logger)
+        INotificacionInterface notificacionRepository, IHubContext<NotificationHub> hubContext,
+        ILogger<NotificacionController> logger)
     {
         _notificacionService = notificacionService;
         _veterinarioRepository = veterinarioRepository;
+        _notificacionRepository = notificacionRepository;
         _hubContext = hubContext;
         _logger = logger;
     }
@@ -84,6 +88,17 @@ public class NotificacionController : ControllerBase
     [HttpPut("{id}/leer")]
     public async Task<IActionResult> MarkAsLeida(int id)
     {
+        var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
+        var notificacion = await _notificacionRepository.GetByIdAsync(id);
+        if (notificacion == null) return NotFound();
+
+        // Cada usuario solo puede marcar como leídas sus propias notificaciones.
+        if (notificacion.UsuarioId != userId && !User.IsInRole("Administrador"))
+            return Forbid();
+
         await _notificacionService.MarkAsLeidaAsync(id);
         return NoContent();
     }

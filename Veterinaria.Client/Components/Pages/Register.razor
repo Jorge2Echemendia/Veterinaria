@@ -1,92 +1,114 @@
 @page "/register"
+@layout AuthLayout
 @inject IAuthServiceApi AuthService
-@inject IVeterinariaServiceApi VeterinarioService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex justify-center align-center" Style="min-height: 80vh;">
-    <MudPaper Elevation="3" Class="pa-8" Style="width: 100%; max-width: 450px;">
-        <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-6" Color="Color.Primary">
-            Regístrate
-        </MudText>
+<PageTitle>Crear cuenta — VetCare</PageTitle>
 
-        <MudForm @ref="form" @bind-IsValid="isValid">
-            <MudGrid>
-                <MudItem xs="12" sm="6">
-                    <MudTextField T="string" 
-                                  @bind-Value="nombre" 
-                                  Label="Nombre" 
-                                  Variant="Variant.Outlined"
-                                  Required="true"
-                                  RequiredError="El nombre es requerido"
-                                  Class="mb-2" />
-                </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudTextField T="string" 
-                                  @bind-Value="apellido" 
-                                  Label="Apellido" 
-                                  Variant="Variant.Outlined"
-                                  Class="mb-2" />
-                </MudItem>
-            </MudGrid>
+<div class="auth-shell rise">
+    <aside class="auth-aside">
+        <div class="auth-brand">
+            <span class="brand-mark"><MudIcon Icon="@Icons.Material.Rounded.Pets" /></span>
+            <span>VetCare</span>
+        </div>
 
-            <MudTextField T="string" 
-                          @bind-Value="email" 
-                          Label="Email" 
-                          Variant="Variant.Outlined"
-                          Required="true"
-                          RequiredError="El email es requerido"
-                          Validation="@(new Func<string, string?>(ValidateEmail))"
-                          Class="mb-2" />
+        <div>
+            <span class="pill soft-cyan mb-4">Nuevo en VetCare</span>
+            <h2>Empieza a cuidar su salud desde hoy.</h2>
+            <p>
+                Crea tu cuenta de cliente y accede al historial clínico de tus mascotas,
+                sus vacunas, controles de peso y citas con el equipo veterinario.
+            </p>
 
-            <MudTextField T="string" 
-                          @bind-Value="password" 
-                          Label="Contraseña" 
-                          Variant="Variant.Outlined"
-                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
-                          Required="true"
-                          RequiredError="La contraseña es requerida"
-                          Validation="@(new Func<string, string?>(ValidatePassword))"
-                          Adornment="Adornment.End"
-                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
-                          OnAdornmentClick="@(() => _showPassword = !_showPassword)"
-                          Class="mb-2" />
+            <div class="auth-bullets">
+                <div class="auth-bullet">
+                    <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" /> Todas tus mascotas en un solo perfil
+                </div>
+                <div class="auth-bullet">
+                    <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" /> Recordatorios de vacunas y controles
+                </div>
+                <div class="auth-bullet">
+                    <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" /> Descarga tu historial en PDF
+                </div>
+            </div>
+        </div>
 
-            <MudTextField T="string" 
-                          @bind-Value="telefono" 
-                          Label="Teléfono" 
-                          Variant="Variant.Outlined"
-                          Class="mb-2" />
+        <div class="auth-quote">
+            “El registro toma un minuto y la información queda segura en la nube.”
+        </div>
+    </aside>
 
-            <MudTextField T="string" 
-                          @bind-Value="direccion" 
-                          Label="Dirección" 
-                          Variant="Variant.Outlined"
-                          Class="mb-4" />
+    <div class="auth-main">
+        <div class="auth-card wide">
+            <div class="eyebrow">Registro</div>
+            <h1 class="auth-title">Crea tu cuenta</h1>
+            <p class="auth-sub">Completa tus datos para empezar.</p>
 
-            <MudButton Variant="Variant.Filled" 
-                       Color="Color.Primary" 
-                       FullWidth="true"
-                       Size="Size.Large"
-                       Disabled="@(!isValid || isLoading)"
-                       OnClick="HandleRegister"
-                       Class="mt-2">
-                @if (isLoading)
-                {
-                    <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
-                }
-                Registrarse
-            </MudButton>
-        </MudForm>
+            <MudForm @ref="form" @bind-IsValid="isValid">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="nombre" Label="Nombre" Variant="Variant.Outlined"
+                                      Required="true" RequiredError="El nombre es requerido" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="apellido" Label="Apellido" Variant="Variant.Outlined" />
+                    </MudItem>
+                </MudGrid>
 
-        <MudDivider Class="my-6" />
+                <MudTextField T="string"
+                              @bind-Value="email"
+                              Label="Email"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El email es requerido"
+                              Validation="@(new Func<string, string?>(ValidateEmail))"
+                              Class="mt-2" />
 
-        <MudText Align="Align.Center">
-            ¿Ya tienes cuenta? 
-            <MudLink Href="/login" Color="Color.Primary">Inicia sesión aquí</MudLink>
-        </MudText>
-    </MudPaper>
-</MudContainer>
+                <MudTextField T="string"
+                              @bind-Value="password"
+                              Label="Contraseña"
+                              Variant="Variant.Outlined"
+                              InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                              Required="true"
+                              RequiredError="La contraseña es requerida"
+                              Validation="@(new Func<string, string?>(ValidatePassword))"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showPassword ? Icons.Material.Rounded.VisibilityOff : Icons.Material.Rounded.Visibility)"
+                              OnAdornmentClick="@(() => _showPassword = !_showPassword)"
+                              Class="mt-2" />
+
+                <MudGrid Spacing="2" Class="mt-2">
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="telefono" Label="Teléfono" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="direccion" Label="Dirección" Variant="Variant.Outlined" />
+                    </MudItem>
+                </MudGrid>
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           FullWidth="true"
+                           Size="Size.Large"
+                           Disabled="@(!isValid || isLoading)"
+                           OnClick="HandleRegister"
+                           Class="mt-6">
+                    @if (isLoading)
+                    {
+                        <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                    }
+                    Crear cuenta
+                </MudButton>
+            </MudForm>
+
+            <div class="auth-foot">
+                ¿Ya tienes cuenta?
+                <a class="auth-link" href="/login">Inicia sesión</a>
+            </div>
+        </div>
+    </div>
+</div>
 
 @code {
     private MudForm? form;
@@ -113,8 +135,8 @@
     {
         if (string.IsNullOrEmpty(password))
             return "La contraseña es requerida";
-        if (password.Length < 6)
-            return "La contraseña debe tener al menos 6 caracteres";
+        if (password.Length < 8)
+            return "La contraseña debe tener al menos 8 caracteres";
         return null;
     }
 
@@ -143,18 +165,7 @@
             if (result != null)
             {
                 Snackbar.Add("¡Registro exitoso! Bienvenido a la veterinaria.", Severity.Success);
-
-                if (result.User?.Rol == "Veterinario")
-                {
-                    var veterinario = await VeterinarioService.GetByUserAsync(result.User.Id);
-                    if (veterinario != null && string.IsNullOrEmpty(veterinario.Especialidad))
-                    {
-                        Navigation.NavigateTo($"/completar-perfil/{veterinario.Id}");
-                        return;
-                    }
-                }
-
-                Navigation.NavigateTo("/");
+                Navigation.NavigateTo("/dashboard");
             }
             else
             {

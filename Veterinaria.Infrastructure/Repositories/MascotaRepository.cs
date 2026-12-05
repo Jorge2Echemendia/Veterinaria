@@ -17,103 +17,57 @@ public class MascotaRepository : IMascotaInterface
 
     public async Task<IEnumerable<Mascota>> GetAllAsync()
     {
-        try
-        {
-            return await _context.Mascotas
+        return await _context.Mascotas
             .Include(m => m.Especie)
             .Include(m => m.Cliente)
                 .ThenInclude(c => c.User)
             .ToListAsync();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error:{ex.Message}");
-            throw;
-        }
-
     }
 
     public async Task<Mascota> GetByIdAsync(int id)
     {
-        try
-        {
-            var mascota = await _context.Mascotas
+        var mascota = await _context.Mascotas
             .Include(m => m.Especie)
             .Include(m => m.Cliente)
                 .ThenInclude(c => c!.User)
             .FirstOrDefaultAsync(m => m.Id == id);
-            if (mascota is null)
-                throw new ArgumentNullException("Mascota no encontrado");
 
-            return mascota;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error:{ex.Message}");
-            throw;
-        }
+        if (mascota is null)
+            throw new ArgumentNullException("Mascota no encontrado");
 
+        return mascota;
     }
 
     public async Task AddAsync(Mascota mascota)
     {
-        try
-        {
-            await _context.Mascotas.AddAsync(mascota);
-            await _context.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error:{ex.Message}");
-            throw;
-        }
-
+        await _context.Mascotas.AddAsync(mascota);
+        await _context.SaveChangesAsync();
     }
 
     public async Task UpdateAsync(Mascota mascota)
     {
-        try
-        {
-            _context.Mascotas.Update(mascota);
-            await _context.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error al actualizar mascota:{ex.Message}");
-            throw;
-        }
+        _context.Mascotas.Update(mascota);
+        await _context.SaveChangesAsync();
     }
 
     public async Task DeleteAsync(int id)
     {
-        try
-        {
-            var mascota = await _context.Mascotas.FindAsync(id);
-            if (mascota != null)
-            {
-                _context.Mascotas.Remove(mascota);
-                await _context.SaveChangesAsync();
-            }
-            else
-            {
-                throw new ArgumentNullException("El id para eliminar mascota es nulo");
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error al eliminar mascota:{ex.Message}");
-            throw;
-        }
+        var mascota = await _context.Mascotas.FindAsync(id);
 
+        if (mascota is null)
+            throw new ArgumentNullException("El id para eliminar mascota es nulo");
+
+        _context.Mascotas.Remove(mascota);
+        await _context.SaveChangesAsync();
     }
 
     public async Task<IEnumerable<Mascota>> GetByClient(int id)
     {
         return await _context.Mascotas
-        .Include(m => m.Especie)
-        .Include(m => m.Cliente)
-            .ThenInclude(c => c!.User)
-        .Where(m => m.ClienteId == id)
-        .ToListAsync();
+            .Include(m => m.Especie)
+            .Include(m => m.Cliente)
+                .ThenInclude(c => c!.User)
+            .Where(m => m.ClienteId == id)
+            .ToListAsync();
     }
 }

@@ -1,0 +1,19 @@
+@* Chip de estado con punto y color semántico *@
+
+<span class="status status-@Clase">@Estado</span>
+
+@code {
+    [Parameter] public string Estado { get; set; } = "";
+
+    private string Clase => Estado?.Trim().ToLowerInvariant() switch
+    {
+        "pendiente" => "pendiente",
+        "confirmada" => "confirmada",
+        "rechazada" => "rechazada",
+        "cancelada" => "cancelada",
+        "completada" => "completada",
+        "en_curso" => "encurso",
+        "en curso" => "encurso",
+        _ => "neutral"
+    };
+}

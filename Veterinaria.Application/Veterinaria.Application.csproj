@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Veterinaria.Domain\Veterinaria.Domain.csproj" />
-    <ProjectReference Include="..\Veterinaria.Shared\Veterinaria.Shared.csproj" />
     <ProjectReference Include="..\Veterinaria.Infrastructure\Veterinaria.Infrastructure.csproj" />
   </ItemGroup>
 

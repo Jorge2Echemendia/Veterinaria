@@ -54,18 +54,60 @@ public class AuthService : IAuthServiceApi
         }
     }
 
-    public async Task<bool> ResetPasswordAsync(string email, string newPassword)
+    public async Task<bool> ChangePasswordAsync(string currentPassword, string newPassword)
     {
         try
         {
-            var resetDto = new ResetPasswordDto { Email = email, NewPassword = newPassword };
-            var response = await _httpClient.PostAsJsonAsync("api/auth/reset-password", resetDto);
+            var dto = new ChangePasswordDto
+            {
+                CurrentPassword = currentPassword,
+                NewPassword = newPassword
+            };
+
+            var response = await _httpClient.PostAsJsonAsync("api/auth/change-password", dto);
             return response.IsSuccessStatusCode;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error en ResetPasswordAsync.");
+            _logger.LogError(ex, "Error en ChangePasswordAsync.");
             return false;
+        }
+    }
+
+    public async Task<string?> ResetPasswordAsAdminAsync(int userId)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsync($"api/auth/{userId}/reset-password", null);
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            var payload = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+            return payload != null && payload.TryGetValue("temporaryPassword", out var temporaryPassword)
+                ? temporaryPassword
+                : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error en ResetPasswordAsAdminAsync.");
+            return null;
+        }
+    }
+
+    public async Task<UserDto?> CreateVeterinarioAsync(CrearVeterinarioDto dto)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsJsonAsync("api/auth/crear-veterinario", dto);
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            return await response.Content.ReadFromJsonAsync<UserDto>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error en CreateVeterinarioAsync.");
+            return null;
         }
     }
 
@@ -144,7 +186,6 @@ public class AuthService : IAuthServiceApi
         try
         {
             var response = await _httpClient.GetAsync("api/auth/me");
-            Console.WriteLine("Aqui Clinet");
             if (response.IsSuccessStatusCode)
                 return await response.Content.ReadFromJsonAsync<UserDto>();
             return null;
@@ -153,22 +194,6 @@ public class AuthService : IAuthServiceApi
         {
             _logger.LogError(ex, "Error en GetCurrentUserAsync.");
             return null;
-        }
-    }
-
-    public async Task<bool> CheckEmailAsync(string email)
-    {
-        try
-        {
-            var response = await _httpClient.GetAsync($"api/auth/check-email/{email}");
-            if (response.IsSuccessStatusCode)
-                return await response.Content.ReadFromJsonAsync<bool>();
-            return false;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error en CheckEmailAsync.");
-            return false;
         }
     }
 
@@ -204,7 +229,13 @@ public class AuthService : IAuthServiceApi
     {
         try
         {
-            return await _jsRuntime.InvokeAsync<string>("localStorage.getItem", "authToken");
+            var token = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "authToken");
+            if (!string.IsNullOrEmpty(token))
+            {
+                // Tras recargar la página el encabezado se pierde; lo restauramos aquí.
+                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+            return token;
         }
         catch
         {

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Veterinaria.API.Hubs;
+using Veterinaria.API.Security;
 using Veterinaria.Application.DTOs.Mascota;
 using Veterinaria.Application.Interface;
 using Veterinaria.Domain.Enums;
@@ -19,16 +20,18 @@ public class MascotasController : ControllerBase
     private readonly INotificacionService _notificacionService;
     private readonly IHubContext<NotificationHub> _hubContext;
     private readonly ILogger<MascotasController> _logger;
+    private readonly CurrentUserAccess _access;
 
     public MascotasController(IMascotaService mascotaService, IClienteRepository clienteRepository,
         INotificacionService notificacionService, IHubContext<NotificationHub> hubContext,
-        ILogger<MascotasController> logger)
+        ILogger<MascotasController> logger, CurrentUserAccess access)
     {
         _mascotaService = mascotaService;
         _clienteRepository = clienteRepository;
         _notificacionService = notificacionService;
         _hubContext = hubContext;
         _logger = logger;
+        _access = access;
     }
 
     [HttpGet]
@@ -69,6 +72,11 @@ public class MascotasController : ControllerBase
             var mascota = await _mascotaService.GetMascotaByIdAsync(id);
             if (mascota == null)
                 return NotFound($"No se encontró la mascota con ID {id}");
+
+            // Un cliente solo puede ver sus propias mascotas; el personal ve todas.
+            if (!await _access.CanAccessClienteAsync(mascota.ClienteId))
+                return Forbid();
+
             return Ok(mascota);
         }
         catch (ArgumentException ex)
@@ -121,6 +129,17 @@ public class MascotasController : ControllerBase
             var mascotaExistente = await _mascotaService.GetMascotaByIdAsync(id);
             if (mascotaExistente == null)
                 return NotFound($"No se encontró la mascota con ID {id}");
+
+            // El cliente solo edita sus mascotas; los veterinarios pueden editar las que atienden.
+            if (!_access.IsStaff)
+            {
+                var clienteActual = await _access.GetClienteAsync();
+                if (clienteActual == null || clienteActual.Id != mascotaExistente.ClienteId)
+                    return Forbid();
+
+                // Tampoco puede "regalar" la mascota a otro cliente desde el cuerpo de la petición.
+                mascotaDto.ClienteId = clienteActual.Id;
+            }
 
             await _mascotaService.UpdateMascotaAsync(id, mascotaDto);
 
@@ -182,6 +201,10 @@ public class MascotasController : ControllerBase
     {
         try
         {
+            // Un cliente solo puede listar las mascotas de su propio perfil.
+            if (!await _access.CanAccessClienteAsync(clienteId))
+                return Forbid();
+
             var mascotas = await _mascotaService.GetMascotasByClienteAsync(clienteId);
             return Ok(mascotas);
         }

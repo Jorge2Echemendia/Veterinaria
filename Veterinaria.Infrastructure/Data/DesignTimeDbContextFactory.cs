@@ -13,10 +13,16 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Applicatio
             Directory.GetCurrentDirectory(), 
             @"..\Veterinaria.API"));
 
+        // En desarrollo la cadena vive en User Secrets (fuera del repositorio).
+        var userSecretsPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "Microsoft", "UserSecrets", "veterinaria-api-desarrollo", "secrets.json");
+
         var configuration = new ConfigurationBuilder()
             .SetBasePath(basePath)
             .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
             .AddJsonFile($"appsettings.Development.json", optional: true)
+            .AddJsonFile(userSecretsPath, optional: true, reloadOnChange: false)
             .Build();
 
         // 3. Obtener la cadena de conexión por nombre

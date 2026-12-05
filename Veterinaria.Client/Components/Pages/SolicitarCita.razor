@@ -1,4 +1,5 @@
 @page "/citas/nueva"
+@attribute [RequiresLogin]
 @inject ICitaServiceApi CitaService
 @inject IMascotaServiceApi MascotaService
 @inject IVeterinariaServiceApi VetService
@@ -6,52 +7,150 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<MudContainer>
-    <MudText Typo="Typo.h4" Class="mb-4">Solicitar Cita</MudText>
+<PageTitle>Solicitar cita — VetCare</PageTitle>
 
-    <MudPaper Class="pa-4">
-        <MudGrid>
-            <MudItem xs="12" md="6">
-                <MudSelect T="int" Label="Mascota" @bind-Value="model.MascotaId" Required="true" Variant="Variant.Outlined">
-                    @foreach (var m in mascotas)
-                    {
-                        <MudSelectItem Value="@m.Id">@m.Nombre (@m.EspecieNombre)</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12" md="6">
-                <MudSelect T="int" Label="Veterinario" @bind-Value="model.VeterinarioId" Required="true" Variant="Variant.Outlined">
-                    @foreach (var v in veterinarios)
-                    {
-                        <MudSelectItem Value="@v.Id">@v.VeterinarioNombre - @v.Especialidad</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12" md="6">
-                <MudDatePicker Label="Fecha" @bind-Value="model.FechaSolicitada" Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12" md="3">
-                <MudTimePicker Label="Desde" @bind-Value="model.HoraInicio" Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12" md="3">
-                <MudTimePicker Label="Hasta" @bind-Value="model.HoraFin" Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudTextField @bind-Value="model.Motivo" Label="Motivo de la consulta" Lines="3" Variant="Variant.Outlined" />
-            </MudItem>
-        </MudGrid>
-
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" OnClick="Enviar" Disabled="@enviando" FullWidth="true">
-            @(enviando ? "Enviando..." : "Solicitar Cita")
+<PageHeader Eyebrow="Agenda" Title="Solicitar una cita"
+            Subtitle="Elige a tu mascota, el especialista y el horario que mejor te venga.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" Href="/citas">
+            Volver a mis citas
         </MudButton>
-    </MudPaper>
-</MudContainer>
+    </Actions>
+</PageHeader>
+
+<div class="split-2">
+    <div class="surface-card card-pad">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Detalles de la cita</h2>
+                <p class="card-sub">Los campos marcados con * son obligatorios</p>
+            </div>
+            <span class="pill soft-violet">Nueva solicitud</span>
+        </div>
+
+        <MudForm @ref="form" @bind-IsValid="isValid">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" md="6">
+                    <MudSelect T="int?" Label="Mascota" @bind-Value="MascotaSeleccionada"
+                               Required="true" RequiredError="Selecciona una mascota"
+                               Variant="Variant.Outlined">
+                        @foreach (var m in mascotas)
+                        {
+                            <MudSelectItem T="int?" Value="@m.Id">@m.Nombre (@m.EspecieNombre)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudSelect T="int?" Label="Veterinario" @bind-Value="VeterinarioSeleccionado"
+                               Required="true" RequiredError="Selecciona un veterinario"
+                               Variant="Variant.Outlined">
+                        @foreach (var v in veterinarios)
+                        {
+                            <MudSelectItem T="int?" Value="@v.Id">@v.VeterinarioNombre · @v.Especialidad</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudDatePicker Label="Fecha" @bind-Value="model.FechaSolicitada"
+                                   Required="true" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudTimePicker Label="Desde" @bind-Value="model.HoraInicio"
+                                   Required="true" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudTimePicker Label="Hasta" @bind-Value="model.HoraFin"
+                                   Required="true" Variant="Variant.Outlined" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="model.Motivo" Label="Motivo de la consulta"
+                                  Lines="4" Variant="Variant.Outlined"
+                                  Placeholder="Cuéntanos qué le pasa a tu mascota…" />
+                </MudItem>
+            </MudGrid>
+
+            <div class="form-actions">
+                <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancelar">
+                    Cancelar
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.Send"
+                           OnClick="Enviar" Disabled="@enviando">
+                    @(enviando ? "Enviando…" : "Solicitar cita")
+                </MudButton>
+            </div>
+        </MudForm>
+    </div>
+
+    <aside class="stack">
+        <div class="surface-card card-pad">
+            <span class="icon-tile tone-emerald lg">
+                <MudIcon Icon="@Icons.Material.Rounded.EventAvailable" />
+            </span>
+            <h3 class="card-title mt-4">Cómo funciona</h3>
+            <div class="timeline mt-4">
+                <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div>
+                        <p class="title">Envías la solicitud</p>
+                        <p class="meta">Elige mascota, especialista y horario.</p>
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div>
+                        <p class="title">El veterinario confirma</p>
+                        <p class="meta">Recibirás una notificación con la respuesta.</p>
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div>
+                        <p class="title">Asistes a la consulta</p>
+                        <p class="meta">El historial queda actualizado automáticamente.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="surface-card card-pad">
+            <div class="d-flex align-center" style="gap:10px;">
+                <span class="icon-tile tone-cyan"><MudIcon Icon="@Icons.Material.Rounded.Info" /></span>
+                <div>
+                    <p class="card-title" style="font-size:.92rem;">¿Es una urgencia?</p>
+                    <p class="card-sub" style="margin:2px 0 0;">Llámanos y te atendemos de inmediato.</p>
+                </div>
+            </div>
+            <div class="contact-item mt-4">
+                <div class="label">Teléfono de urgencias</div>
+                <div class="value">+1 (809) 555-0123</div>
+            </div>
+        </div>
+    </aside>
+</div>
 
 @code {
     private List<MascotaDto> mascotas = new();
     private List<VeterinariaDtos> veterinarios = new();
     private SolicitarCitaDto model = new();
+    private MudForm? form;
+    private bool isValid;
     private bool enviando;
+
+    private int? MascotaSeleccionada
+    {
+        get => model.MascotaId == 0 ? null : model.MascotaId;
+        set => model.MascotaId = value ?? 0;
+    }
+
+    private int? VeterinarioSeleccionado
+    {
+        get => model.VeterinarioId == 0 ? null : model.VeterinarioId;
+        set => model.VeterinarioId = value ?? 0;
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -68,6 +167,12 @@
 
     private async Task Enviar()
     {
+        if (form != null)
+        {
+            await form.Validate();
+            if (!form.IsValid) return;
+        }
+
         enviando = true;
         try
         {
@@ -84,6 +189,8 @@
         }
         finally { enviando = false; }
     }
+
+    private void Cancelar() => Navigation.NavigateTo("/citas");
 
     private async Task<int?> GetClienteId()
     {

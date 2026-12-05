@@ -1,61 +1,105 @@
 @page "/login"
+@layout AuthLayout
 @inject IAuthServiceApi AuthService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex justify-center align-center" Style="min-height: 80vh;">
-    <MudPaper Elevation="3" Class="pa-8" Style="width: 100%; max-width: 400px;">
-        <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-6" Color="Color.Primary">
-            Iniciar Sesión
-        </MudText>
+<PageTitle>Iniciar sesión — VetCare</PageTitle>
 
-        <MudForm @ref="form" @bind-IsValid="isValid">
-            <MudTextField T="string" 
-                          @bind-Value="email" 
-                          Label="Email" 
-                          Variant="Variant.Outlined"
-                          Required="true"
-                          RequiredError="El email es requerido"
-                          Validation="@(new Func<string, string?>(ValidateEmail))"
-                          Class="mb-4" />
+<div class="auth-shell rise">
+    <aside class="auth-aside">
+        <div class="auth-brand">
+            <span class="brand-mark"><MudIcon Icon="@Icons.Material.Rounded.Pets" /></span>
+            <span>VetCare</span>
+        </div>
 
-            <MudTextField T="string" 
-                          @bind-Value="password" 
-                          Label="Contraseña" 
-                          Variant="Variant.Outlined"
-                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
-                          Required="true"
-                          RequiredError="La contraseña es requerida"
-                          Adornment="Adornment.End"
-                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
-                          OnAdornmentClick="@(() => _showPassword = !_showPassword)"
-                          Class="mb-4" />
+        <div>
+            <span class="pill soft-violet mb-4">Plataforma clínica</span>
+            <h2>La historia clínica de tu mascota, siempre contigo.</h2>
+            <p>
+                Citas, vacunas, peso y consultas en un único panel. Comparte la información
+                con tu veterinario y no pierdas ningún detalle.
+            </p>
 
-            <MudButton Variant="Variant.Filled" 
-                       Color="Color.Primary" 
-                       FullWidth="true"
-                       Size="Size.Large"
-                       Disabled="@(!isValid || isLoading)"
-                       OnClick="HandleLogin"
-                       Class="mt-4">
-                @if (isLoading)
-                {
-                    <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
-                }
-                Iniciar Sesión
-            </MudButton>
-        </MudForm>
+            <div class="auth-bullets">
+                <div class="auth-bullet">
+                    <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" /> Historial médico centralizado
+                </div>
+                <div class="auth-bullet">
+                    <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" /> Confirmación de citas en tiempo real
+                </div>
+                <div class="auth-bullet">
+                    <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" /> Mensajería directa con el equipo
+                </div>
+            </div>
+        </div>
 
-        <MudDivider Class="my-6" />
+        <div class="auth-quote">
+            “Desde que usamos VetCare, ninguna vacuna ni control se nos pasa.
+            Todo el equipo ve el mismo historial.”
+            <div class="mt-2" style="font-weight:600; color:#fff;">— Clínica San Francisco</div>
+        </div>
+    </aside>
 
-        <MudText Align="Align.Center">
-            ¿No tienes cuenta? 
-            <MudLink Href="/register" Color="Color.Primary">Regístrate aquí</MudLink>
-        </MudText>
-    </MudPaper>
-</MudContainer>
+    <div class="auth-main">
+        <div class="auth-card">
+            <div class="eyebrow">Acceso</div>
+            <h1 class="auth-title">Bienvenido de nuevo</h1>
+            <p class="auth-sub">Ingresa con tu correo para continuar.</p>
+
+            <MudForm @ref="form" @bind-IsValid="isValid">
+                <MudTextField T="string"
+                              @bind-Value="email"
+                              Label="Email"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El email es requerido"
+                              Validation="@(new Func<string, string?>(ValidateEmail))"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Rounded.AlternateEmail"
+                              Class="mb-3" />
+
+                <MudTextField T="string"
+                              @bind-Value="password"
+                              Label="Contraseña"
+                              Variant="Variant.Outlined"
+                              InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                              Required="true"
+                              RequiredError="La contraseña es requerida"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showPassword ? Icons.Material.Rounded.VisibilityOff : Icons.Material.Rounded.Visibility)"
+                              OnAdornmentClick="@(() => _showPassword = !_showPassword)" />
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           FullWidth="true"
+                           Size="Size.Large"
+                           Disabled="@(!isValid || isLoading)"
+                           OnClick="HandleLogin"
+                           Class="mt-6">
+                    @if (isLoading)
+                    {
+                        <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                    }
+                    Entrar
+                </MudButton>
+            </MudForm>
+
+            <div class="auth-foot">
+                ¿No tienes cuenta?
+                <a class="auth-link" href="/register">Regístrate aquí</a>
+                <div class="mt-2">
+                    <a class="auth-link" href="/" style="font-weight:500;">← Volver al inicio</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "redirectUri")]
+    public string? RedirectUri { get; set; }
+
     private MudForm? form;
     private string email = string.Empty;
     private string password = string.Empty;
@@ -87,7 +131,13 @@
             if (result != null)
             {
                 Snackbar.Add($"¡Bienvenido {result.User?.Nombre}!", Severity.Success);
-                Navigation.NavigateTo("/");
+
+                // Si veníamos de una ruta protegida, volvemos allí; si no, al panel del rol.
+                var destino = !string.IsNullOrWhiteSpace(RedirectUri) && RedirectUri.StartsWith("/")
+                    ? RedirectUri
+                    : PanelRoute.ParaRol(result.User?.Rol);
+
+                Navigation.NavigateTo(destino);
             }
             else
             {

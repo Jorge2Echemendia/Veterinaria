@@ -1,32 +1,36 @@
 @page "/completar-perfil/{Id:int}"
+@attribute [RequiresLogin]
 @inject IVeterinariaServiceApi VeterinarioService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Completar Perfil - Veterinaria</PageTitle>
+<PageTitle>Completar perfil — VetCare</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
-    <MudPaper Elevation="2" Class="pa-8" Style="border-radius: 12px;">
-        <MudText Typo="Typo.h5" Class="mb-2" Color="Color.Primary">
-            Completa tu perfil de veterinario
-        </MudText>
-        <MudText Typo="Typo.body2" Class="mb-6">
-            Antes de continuar, selecciona tu especialidad
-        </MudText>
+<PageHeader Eyebrow="Bienvenido" Title="Completa tu perfil"
+            Subtitle="Solo falta un detalle para que los clientes puedan encontrarte." />
+
+<div style="max-width:620px;">
+    <div class="surface-card card-pad">
+        <span class="icon-tile tone-violet lg">
+            <MudIcon Icon="@Icons.Material.Rounded.MedicalServices" />
+        </span>
+
+        <h2 class="card-title mt-4">Tu especialidad</h2>
+        <p class="card-sub">
+            Aparecerá en el directorio del equipo y ayudará a los clientes a elegirte.
+        </p>
 
         @if (isLoading)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
         }
 
-        <MudForm @ref="form" @bind-IsValid="isValid">
+        <MudForm @ref="form" @bind-IsValid="isValid" Class="mt-4">
             <MudSelect T="string" @bind-Value="especialidad"
                        Label="Especialidad"
                        Variant="Variant.Outlined"
-                       Required="true"
-                       RequiredError="Debes seleccionar una especialidad"
-                       Class="mb-6">
-                <MudSelectItem T="string" Value="@("Medicina General")">Medicina General</MudSelectItem>
+                       Required="true" RequiredError="Debes seleccionar una especialidad">
+                <MudSelectItem T="string" Value="@("Medicina General")">Medicina general</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Dermatología")">Dermatología</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Cardiología")">Cardiología</MudSelectItem>
@@ -35,29 +39,19 @@
                 <MudSelectItem T="string" Value="@("Neurología")">Neurología</MudSelectItem>
             </MudSelect>
 
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       FullWidth="true"
-                       Size="Size.Large"
-                       Disabled="@(!isValid || isSaving)"
-                       OnClick="Guardar">
-                @if (isSaving)
-                {
-                    <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
-                }
-                Guardar y continuar
-            </MudButton>
-
-            <MudButton Variant="Variant.Text"
-                       Color="Color.Default"
-                       FullWidth="true"
-                       Class="mt-2"
-                       OnClick="Omitir">
-                Omitir y completar después
-            </MudButton>
+            <div class="form-actions">
+                <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Omitir">
+                    Completar después
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.Check"
+                           Disabled="@(!isValid || isSaving)" OnClick="Guardar">
+                    Guardar y continuar
+                </MudButton>
+            </div>
         </MudForm>
-    </MudPaper>
-</MudContainer>
+    </div>
+</div>
 
 @code {
     [Parameter]

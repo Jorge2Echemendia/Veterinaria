@@ -5,67 +5,218 @@
 @inject NavigationManager Navigation
 @implements IDisposable
 
-<MudMenu @bind-Activated="_isOpen" Direction="Direction.Bottom"
-         Style="max-height: 400px; overflow-y: auto; min-width: 320px;">
-    <MudIconButton Icon="@Icons.Material.Filled.Notifications"
-                   Color="Color.Inherit"
-                   Class="position-relative">
-        @if (_countNoLeidas > 0)
-        {
-            <MudBadge Invisible="false" Color="Color.Error" Bottom="false" Bordered="true"
-                      Icon="@Icons.Material.Filled.Circle" Size="Size.Small"
-                      Style="position: absolute; top: 4px; right: 4px;">
-                <span style="font-size: 10px; font-weight: bold; color: white;">@_countNoLeidas</span>
-            </MudBadge>
-        }
-    </MudIconButton>
-    @if (_notificaciones.Any())
-    {
-        @foreach (var notif in _notificaciones)
-        {
-            <MudMenuItem OnClick="@(() => NavegarANotificacion(notif))"
-                         Class="@(notif.Leida ? "" : "mud-theme-primary")"
-                         Style="border-bottom: 1px solid #e0e0e0; white-space: normal; word-break: break-word;">
-                <MudText Typo="Typo.body2" Class="d-flex align-center">
-                    <MudIcon Icon="@GetIcon(notif.Tipo)" Size="Size.Small" Class="mr-2" />
-                    @notif.Mensaje
-                </MudText>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    @notif.FechaCreacion.ToString("dd/MM/yyyy HH:mm")
-                </MudText>
-            </MudMenuItem>
-        }
+<div class="bell-wrap">
+    <MudMenu @bind-Activated="_isOpen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+             Class="bell-menu">
+        <ActivatorContent>
+            <div class="bell-btn" role="button" aria-label="Notificaciones">
+                <MudIcon Icon="@Icons.Material.Rounded.NotificationsNone" />
+                @if (_countNoLeidas > 0)
+                {
+                    <span class="bell-badge">@(_countNoLeidas > 9 ? "9+" : _countNoLeidas.ToString())</span>
+                }
+            </div>
+        </ActivatorContent>
+        <ChildContent>
+            <div class="notif-head">
+                <div>
+                    <div class="notif-title">Notificaciones</div>
+                    <div class="notif-sub">@(_countNoLeidas > 0 ? $"{_countNoLeidas} sin leer" : "Todo al día")</div>
+                </div>
+                <span class="pill soft-violet">@_notificaciones.Count</span>
+            </div>
+
+            @if (_notificaciones.Any())
+            {
+                @foreach (var notif in _notificaciones)
+                {
+                    <div class="notif-item @(notif.Leida ? "" : "is-new")" @onclick="@(() => NavegarANotificacion(notif))">
+                        <div class="icon-tile tone-violet">
+                            <MudIcon Icon="@GetIcon(notif.Tipo)" />
+                        </div>
+                        <div class="notif-body">
+                            <div class="notif-msg">@notif.Mensaje</div>
+                            <div class="notif-time">@notif.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</div>
+                        </div>
+                        @if (!notif.Leida)
+                        {
+                            <span class="notif-dot"></span>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="notif-empty">
+                    <MudIcon Icon="@Icons.Material.Rounded.NotificationsOff" />
+                    <span>No hay notificaciones por ahora</span>
+                </div>
+            }
+        </ChildContent>
+    </MudMenu>
+</div>
+
+<style>
+    .bell-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
     }
-    else
-    {
-        <MudMenuItem Disabled="true">
-            <MudText Typo="Typo.body2" Color="Color.Secondary">No hay notificaciones</MudText>
-        </MudMenuItem>
+
+    .bell-btn {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        color: var(--app-muted);
+        cursor: pointer;
+        transition: background .2s var(--ease), color .2s var(--ease);
     }
-</MudMenu>
+
+    .bell-btn:hover {
+        background: var(--app-code);
+        color: var(--app-text);
+    }
+
+    .bell-btn .mud-icon-root {
+        font-size: 1.35rem;
+    }
+
+    .bell-badge {
+        position: absolute;
+        top: 4px;
+        right: 3px;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: linear-gradient(145deg, #fb7185, #e11d48);
+        color: #fff;
+        font-size: .62rem;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        border: 2px solid var(--app-bg);
+    }
+
+    .notif-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--app-border);
+        min-width: 320px;
+    }
+
+    .notif-title {
+        font-family: var(--font-display);
+        font-size: .9rem;
+        font-weight: 600;
+        color: var(--app-text);
+    }
+
+    .notif-sub {
+        font-size: .72rem;
+        color: var(--app-muted);
+        margin-top: 2px;
+    }
+
+    .notif-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 16px;
+        cursor: pointer;
+        border-bottom: 1px solid var(--app-border);
+        transition: background .2s var(--ease);
+    }
+
+    .notif-item:last-child {
+        border-bottom: 0;
+    }
+
+    .notif-item:hover {
+        background: var(--app-code);
+    }
+
+    .notif-item.is-new {
+        background: rgba(139, 92, 246, .06);
+    }
+
+    .notif-item .icon-tile {
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+    }
+
+    .notif-body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .notif-msg {
+        font-size: .82rem;
+        color: var(--app-text);
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+    }
+
+    .notif-time {
+        font-size: .7rem;
+        color: var(--app-faint);
+        margin-top: 3px;
+    }
+
+    .notif-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--brand-violet);
+        margin-top: 6px;
+        flex: 0 0 auto;
+    }
+
+    .notif-empty {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 24px 18px;
+        font-size: .8rem;
+        color: var(--app-muted);
+        min-width: 300px;
+    }
+
+    .notif-empty .mud-icon-root {
+        color: var(--app-faint);
+    }
+</style>
 
 @code {
     private List<NotificacionDto> _notificaciones = new();
     private int _countNoLeidas;
     private bool _isOpen;
     private bool _isAuthenticated;
+    private Action<NotificacionDto>? _handler;
 
     protected override async Task OnInitializedAsync()
     {
         _isAuthenticated = await AuthService.IsAuthenticatedAsync();
-        if (_isAuthenticated)
+        if (!_isAuthenticated)
+            return;
+
+        await CargarNotificaciones();
+
+        _handler = notif => InvokeAsync(() =>
         {
-            await CargarNotificaciones();
-            SignalR.OnNotificationReceived += async (notif) =>
-            {
-                await InvokeAsync(() =>
-                {
-                    _notificaciones.Insert(0, notif);
-                    if (!notif.Leida) _countNoLeidas++;
-                    StateHasChanged();
-                });
-            };
-        }
+            _notificaciones.Insert(0, notif);
+            if (!notif.Leida)
+                _countNoLeidas++;
+            StateHasChanged();
+        });
+        SignalR.OnNotificationReceived += _handler;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -74,18 +225,14 @@
         {
             var token = await AuthService.GetTokenAsync();
             if (!string.IsNullOrEmpty(token))
-            {
                 await SignalR.StartAsync(token);
-            }
         }
     }
 
     protected override void OnParametersSet()
     {
         if (_isOpen)
-        {
             _countNoLeidas = 0;
-        }
     }
 
     private async Task CargarNotificaciones()
@@ -117,16 +264,20 @@
 
     private string GetIcon(string tipo) => tipo switch
     {
-        "MascotaEditada" => Icons.Material.Filled.Pets,
-        "ConsultaCreada" => Icons.Material.Filled.AddCircle,
-        "ConsultaEditada" => Icons.Material.Filled.Edit,
-        "ConsultaEliminada" => Icons.Material.Filled.Delete,
-        "SolicitudConsulta" => Icons.Material.Filled.Mail,
-        _ => Icons.Material.Filled.Notifications
+        "MascotaEditada" => Icons.Material.Rounded.Pets,
+        "ConsultaCreada" => Icons.Material.Rounded.AddCircle,
+        "ConsultaEditada" => Icons.Material.Rounded.Edit,
+        "ConsultaEliminada" => Icons.Material.Rounded.Delete,
+        "SolicitudConsulta" => Icons.Material.Rounded.Mail,
+        "CitaSolicitada" => Icons.Material.Rounded.EventAvailable,
+        "CitaConfirmada" => Icons.Material.Rounded.CheckCircle,
+        "CitaRechazada" => Icons.Material.Rounded.Cancel,
+        _ => Icons.Material.Rounded.Notifications
     };
 
     public void Dispose()
     {
-        SignalR.OnNotificationReceived -= async (notif) => { };
+        if (_handler != null)
+            SignalR.OnNotificationReceived -= _handler;
     }
 }

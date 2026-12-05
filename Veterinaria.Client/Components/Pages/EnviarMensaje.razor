@@ -1,4 +1,5 @@
 @page "/enviar-mensaje/{VeterinarioId:int}"
+@attribute [RequiresLogin]
 @using Veterinaria.Application.DTOs.Mensaje
 @inject IVeterinariaServiceApi VeterinarioService
 @inject IMensajeServiceApi MensajeService
@@ -6,29 +7,54 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Enviar Mensaje - Veterinaria</PageTitle>
+<PageTitle>Enviar mensaje — VetCare</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
-    <MudPaper Elevation="2" Class="pa-8" Style="border-radius: 12px;">
-        <MudText Typo="Typo.h5" Class="mb-2" Color="Color.Primary">
-            Contactar Veterinario
-        </MudText>
+<PageHeader Eyebrow="Comunicación" Title="Contactar al veterinario"
+            Subtitle="Cuéntanos qué necesita tu mascota y el especialista te responderá.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" Href="/veterinarios">
+            Volver
+        </MudButton>
+    </Actions>
+</PageHeader>
 
-        @if (veterinario != null)
-        {
-            <MudText Typo="Typo.body1" Class="mb-4">
-                Enviar mensaje a: <strong>@veterinario.VeterinarioNombre</strong>
-                <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="ml-2">@veterinario.Especialidad</MudChip>
-            </MudText>
+@if (isLoading)
+{
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else if (veterinario == null)
+{
+    <div class="surface-card">
+        <EmptyState Icon="@Icons.Material.Rounded.PersonOff" Tone="violet"
+                    Title="Veterinario no encontrado"
+                    Text="El especialista que buscas ya no está disponible.">
+            <Actions>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/veterinarios">Ver equipo</MudButton>
+            </Actions>
+        </EmptyState>
+    </div>
+}
+else
+{
+    <div class="split-2">
+        <div class="surface-card card-pad">
+            <div class="card-head">
+                <div>
+                    <h2 class="card-title">Nuevo mensaje</h2>
+                    <p class="card-sub">Recibirás la respuesta en tu bandeja de entrada</p>
+                </div>
+            </div>
 
             <MudForm @ref="form" @bind-IsValid="isValid">
                 <MudSelect T="string" @bind-Value="tipoConsulta"
                            Label="Tipo de consulta"
                            Variant="Variant.Outlined"
-                           Required="true"
-                           RequiredError="Selecciona un tipo"
+                           Required="true" RequiredError="Selecciona un tipo"
                            Class="mb-4">
-                    <MudSelectItem T="string" Value="@("Consulta General")">Consulta General</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Consulta General")">Consulta general</MudSelectItem>
                     <MudSelectItem T="string" Value="@("Vacunación")">Vacunación</MudSelectItem>
                     <MudSelectItem T="string" Value="@("Desparasitación")">Desparasitación</MudSelectItem>
                     <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
@@ -38,31 +64,61 @@
                 <MudTextField T="string" @bind-Value="mensaje"
                               Label="Mensaje"
                               Variant="Variant.Outlined"
-                              Lines="4"
-                              Required="true"
-                              RequiredError="El mensaje es obligatorio"
-                              Class="mb-4" />
+                              Lines="6"
+                              Required="true" RequiredError="El mensaje es obligatorio"
+                              Placeholder="Describe los síntomas, dudas o el motivo de tu consulta…" />
 
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           FullWidth="true"
-                           Size="Size.Large"
-                           Disabled="@(!isValid || isSending)"
-                           OnClick="Enviar">
-                    @if (isSending)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                    }
-                    Enviar Mensaje
-                </MudButton>
+                <div class="soft-note mt-4">
+                    <MudIcon Icon="@Icons.Material.Rounded.Info" />
+                    <span>Para urgencias, llama directamente a la clínica: +1 (809) 555-0123.</span>
+                </div>
+
+                <div class="form-actions">
+                    <MudButton Variant="Variant.Text" Color="Color.Default" Href="/veterinarios">
+                        Cancelar
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Send"
+                               Disabled="@(!isValid || isSending)"
+                               OnClick="Enviar">
+                        @(isSending ? "Enviando…" : "Enviar mensaje")
+                    </MudButton>
+                </div>
             </MudForm>
-        }
-        else if (!isLoading)
-        {
-            <MudAlert Severity="Severity.Warning">Veterinario no encontrado</MudAlert>
-        }
-    </MudPaper>
-</MudContainer>
+        </div>
+
+        <aside class="surface-card card-pad">
+            <div class="d-flex align-center" style="gap:14px;">
+                <MudAvatar Size="Size.Large" Class="avatar-ring"
+                           Style="background: linear-gradient(145deg, #8b5cf6, #22d3ee); color:#fff; font-size:1rem;">
+                    @Iniciales(veterinario.VeterinarioNombre)
+                </MudAvatar>
+                <div>
+                    <p class="card-title" style="font-size:1rem;">Dr. @veterinario.VeterinarioNombre</p>
+                    <p class="card-sub" style="margin:2px 0 0;">@veterinario.Especialidad</p>
+                </div>
+            </div>
+
+            <div class="divider-soft"></div>
+
+            <div class="detail-grid" style="grid-template-columns:1fr;">
+                <div class="detail-item">
+                    <div class="label">Especialidad</div>
+                    <div class="value">@veterinario.Especialidad</div>
+                </div>
+                <div class="detail-item">
+                    <div class="label">Disponibilidad</div>
+                    <div class="value">@(veterinario.Activo ? "Activo" : "Inactivo")</div>
+                </div>
+            </div>
+
+            <div class="soft-note mt-4">
+                <MudIcon Icon="@Icons.Material.Rounded.Schedule" />
+                <span>Tiempo medio de respuesta: menos de 24 horas laborables.</span>
+            </div>
+        </aside>
+    </div>
+}
 
 @code {
     [Parameter]
@@ -75,6 +131,17 @@
     private bool isValid;
     private bool isLoading = true;
     private bool isSending;
+
+    private static string Iniciales(string? nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre))
+            return "DR";
+
+        var partes = nombre.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return partes.Length > 1
+            ? $"{partes[0][0]}{partes[1][0]}".ToUpperInvariant()
+            : nombre[..Math.Min(2, nombre.Length)].ToUpperInvariant();
+    }
 
     protected override async Task OnInitializedAsync()
     {

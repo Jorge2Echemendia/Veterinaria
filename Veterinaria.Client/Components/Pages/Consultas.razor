@@ -1,113 +1,141 @@
 @page "/consultas"
+@attribute [RequiresLogin]
 @inject IConsultaServiceApi ConsultaService
 @inject IAuthServiceApi AuthService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Consultas - Veterinaria</PageTitle>
+<PageTitle>Consultas — VetCare</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
-    <MudText Typo="Typo.h4" Class="mb-4">Gestión de Consultas</MudText>
+<PageHeader Eyebrow="Clínica" Title="Consultas"
+            Subtitle="Registro clínico de cada visita: diagnóstico, tratamiento y medicamentos.">
+    <Actions>
+        @if (userRole == "Veterinario")
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.NoteAdd" OnClick="NuevaConsulta">
+                Nueva consulta
+            </MudButton>
+        }
+    </Actions>
+</PageHeader>
 
-    <MudPaper Elevation="2" Class="pa-4 mb-4">
-        <MudGrid>
-            <MudItem xs="12" sm="8">
-                <MudTextField @bind-Value="searchText" 
-                              Placeholder="Buscar consultas..." 
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Search"
-                              Immediate="true"
-                              Debounce="300" />
-            </MudItem>
-            <MudItem xs="12" sm="4" Class="d-flex justify-end">
-                @if (userRole == "Veterinario")
-                {
-                    <MudButton Variant="Variant.Filled" 
-                               Color="Color.Primary" 
-                               StartIcon="@Icons.Material.Filled.Add"
-                               OnClick="NuevaConsulta">
-                        Nueva Consulta
-                    </MudButton>
-                }
-            </MudItem>
-        </MudGrid>
-    </MudPaper>
+<div class="surface-card card-pad mb-4">
+    <div class="d-flex flex-wrap align-center" style="gap:12px;">
+        <MudTextField @bind-Value="searchText"
+                      @bind-Value:after="ApplyFilter"
+                      Placeholder="Buscar por mascota, veterinario, motivo o tipo…"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                      Immediate="true"
+                      DebounceInterval="250"
+                      Class="flex-grow-1"
+                      Margin="Margin.Dense"
+                      Variant="Variant.Outlined" />
+        <span class="pill soft-cyan">@filteredConsultas.Count registros</span>
+    </div>
+</div>
 
-    @if (isLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
-    }
-
-    <MudPaper Elevation="2" Class="pa-2">
-        <MudDataGrid T="ConsultaDto" 
-                     Items="@filteredConsultas" 
-                     Sortable="true" 
-                     Hover="true" 
-                     Striped="true"
-                     RowsPerPage="10">
+@if (isLoading)
+{
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else
+{
+    <div class="surface-card" style="padding: 4px 8px 8px;">
+        <MudDataGrid T="ConsultaDto"
+                     Items="@filteredConsultas"
+                     Sortable="true"
+                     Hover="true"
+                     RowsPerPage="10"
+                     Elevation="0"
+                     Class="bg-transparent">
             <Columns>
-                <PropertyColumn Property="x => x.Id" Title="ID" />
                 <PropertyColumn Property="x => x.Fecha" Title="Fecha">
                     <CellTemplate>
-                        @context.Item.Fecha.ToString("dd/MM/yyyy HH:mm")
+                        <div>
+                            <div class="text-strong" style="font-weight:600;">@context.Item.Fecha.ToString("dd MMM yyyy")</div>
+                            <div class="faint" style="font-size:.74rem;">@context.Item.Fecha.ToString("HH:mm") h</div>
+                        </div>
                     </CellTemplate>
                 </PropertyColumn>
-                <PropertyColumn Property="x => x.MascotaNombre" Title="Mascota" />
-                <PropertyColumn Property="x => x.VeterinarioNombre" Title="Veterinario" />
-                <PropertyColumn Property="x => x.TipoConsultaNombre" Title="Tipo" />
+                <PropertyColumn Property="x => x.MascotaNombre" Title="Paciente">
+                    <CellTemplate>
+                        <div class="d-flex align-center" style="gap:12px;">
+                            <PetAvatar Nombre="@context.Item.MascotaNombre" Seed="@context.Item.Id" />
+                            <span style="font-weight:600;">@context.Item.MascotaNombre</span>
+                        </div>
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="x => x.VeterinarioNombre" Title="Veterinario">
+                    <CellTemplate><span class="muted">@context.Item.VeterinarioNombre</span></CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="x => x.TipoConsultaNombre" Title="Tipo">
+                    <CellTemplate><span class="pill">@context.Item.TipoConsultaNombre</span></CellTemplate>
+                </PropertyColumn>
                 <PropertyColumn Property="x => x.Motivo" Title="Motivo">
                     <CellTemplate>
-                        <MudText Truncate="true">@context.Item.Motivo</MudText>
+                        <MudText Truncate="true" Class="muted" Style="max-width:240px;">@context.Item.Motivo</MudText>
                     </CellTemplate>
                 </PropertyColumn>
                 <PropertyColumn Property="x => x.Precio" Title="Precio">
                     <CellTemplate>
-                        $@context.Item.Precio.ToString("N2")
+                        <span class="text-strong" style="font-weight:600;">$@context.Item.Precio.ToString("N2")</span>
                     </CellTemplate>
                 </PropertyColumn>
                 <TemplateColumn Title="Acciones" Sortable="false">
-                     <CellTemplate>
-                         <MudStack Row="true" Spacing="1">
-                             <MudIconButton Icon="@Icons.Material.Filled.Visibility" 
-                                           Color="Color.Info" 
-                                           Size="Size.Small"
-                                           Title="Ver detalle"
-                                           OnClick="@(() => Navigation.NavigateTo($"/consultas/{context.Item.Id}"))" />
-                             @if (userRole == "Veterinario")
-                             {
-                                 <MudIconButton Icon="@Icons.Material.Filled.Edit" 
-                                               Color="Color.Primary" 
-                                               Size="Size.Small"
-                                               OnClick="@(() => EditarConsulta(context.Item))" />
-                             }
-                             @if (userRole == "Veterinario" || userRole == "Administrador")
-                             {
-                                 <MudIconButton Icon="@Icons.Material.Filled.Delete" 
-                                               Color="Color.Error" 
-                                               Size="Size.Small"
-                                               OnClick="@(() => ConfirmarEliminar(context.Item))" />
-                             }
-                         </MudStack>
-                     </CellTemplate>
-                 </TemplateColumn>
+                    <CellTemplate>
+                        <MudStack Row="true" Spacing="1">
+                            <MudTooltip Text="Ver detalle">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Visibility" Size="Size.Small"
+                                               OnClick="@(() => Navigation.NavigateTo($"/consultas/{context.Item.Id}"))" />
+                            </MudTooltip>
+                            @if (userRole == "Veterinario")
+                            {
+                                <MudTooltip Text="Editar">
+                                    <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small"
+                                                   OnClick="@(() => EditarConsulta(context.Item))" />
+                                </MudTooltip>
+                            }
+                            @if (userRole == "Veterinario" || userRole == "Administrador")
+                            {
+                                <MudTooltip Text="Eliminar">
+                                    <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small"
+                                                   OnClick="@(() => ConfirmarEliminar(context.Item))" />
+                                </MudTooltip>
+                            }
+                        </MudStack>
+                    </CellTemplate>
+                </TemplateColumn>
             </Columns>
             <NoRecordsContent>
-                <MudText>No se encontraron consultas</MudText>
+                <EmptyState Icon="@Icons.Material.Rounded.MedicalServices" Tone="cyan"
+                            Title="Sin consultas" Text="No hay consultas que coincidan con la búsqueda." />
             </NoRecordsContent>
             <LoadingContent>
-                <MudText>Cargando...</MudText>
+                <MudText Class="pa-6 muted">Cargando consultas…</MudText>
             </LoadingContent>
             <PagerContent>
-                <MudDataGridPagination T="ConsultaDto" />
+                <MudDataGridPager T="ConsultaDto"
+                                  RowsPerPageString="Filas por página"
+                                  InfoFormat="{first_item}-{last_item} de {all_items}" />
             </PagerContent>
         </MudDataGrid>
-    </MudPaper>
-</MudContainer>
+    </div>
+}
 
 <MudDialog @bind-IsOpen="showDeleteDialog" MaxWidth="MaxWidth.Small" FullWidth="true">
     <DialogContent>
-        <MudText>¿Estás seguro de eliminar la consulta del <strong>@consultaAEliminar?.MascotaNombre</strong>?</MudText>
-        <MudText Color="Color.Error" Class="mt-2">Esta acción no se puede deshacer.</MudText>
+        <div class="d-flex align-center mb-4" style="gap:12px;">
+            <span class="icon-tile tone-rose"><MudIcon Icon="@Icons.Material.Rounded.Delete" /></span>
+            <div>
+                <h3 class="card-title">Eliminar consulta</h3>
+                <p class="card-sub">Esta acción no se puede deshacer.</p>
+            </div>
+        </div>
+        <MudText>¿Seguro que quieres eliminar la consulta de <strong>@consultaAEliminar?.MascotaNombre</strong>?</MudText>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="CancelDelete">Cancelar</MudButton>
@@ -155,27 +183,20 @@
         if (string.IsNullOrWhiteSpace(searchText))
         {
             filteredConsultas = consultas;
+            return;
         }
-        else
-        {
-            filteredConsultas = consultas.Where(c =>
-                c.MascotaNombre.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                c.VeterinarioNombre.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                c.Motivo.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                c.TipoConsultaNombre.Contains(searchText, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
-        }
+
+        filteredConsultas = consultas.Where(c =>
+            (c.MascotaNombre?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (c.VeterinarioNombre?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (c.Motivo?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (c.TipoConsultaNombre?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false)
+        ).ToList();
     }
 
-    private void NuevaConsulta()
-    {
-        Navigation.NavigateTo("/consultas/editar");
-    }
+    private void NuevaConsulta() => Navigation.NavigateTo("/consultas/editar");
 
-    private void EditarConsulta(ConsultaDto consulta)
-    {
-        Navigation.NavigateTo($"/consultas/editar/{consulta.Id}");
-    }
+    private void EditarConsulta(ConsultaDto consulta) => Navigation.NavigateTo($"/consultas/editar/{consulta.Id}");
 
     private void ConfirmarEliminar(ConsultaDto consulta)
     {
@@ -217,4 +238,3 @@
         }
     }
 }
-

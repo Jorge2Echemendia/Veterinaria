@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using Veterinaria.Application.DTOs;
 using Veterinaria.Application.DTOs.Auth;
 using Veterinaria.Application.Interface;
@@ -62,32 +63,73 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("reset-password")]
-    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto resetPasswordDto)
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword(ChangePasswordDto changePasswordDto)
     {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!int.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
         try
         {
-            var success = await _authService.ResetPasswordAsync(resetPasswordDto.Email, resetPasswordDto.NewPassword);
-            return success ? Ok() : BadRequest("Usuario no encontrado");
+            await _authService.ChangePasswordAsync(userId, changePasswordDto);
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error al resetear password:{Email}", resetPasswordDto.Email);
+            _logger.LogError(ex, "Error al cambiar la contraseña del usuario {UserId}", userId);
             return StatusCode(500, "Error interno del servidor");
         }
     }
 
-    [HttpGet("check-email/{email}")]
-    public async Task<ActionResult<bool>> CheckEmail(string email)
+    [HttpPost("{id:int}/reset-password")]
+    [Authorize(Roles = "Administrador")]
+    public async Task<IActionResult> ResetPassword(int id)
     {
         try
         {
-            var exists = await _authService.UserExistsAsync(email);
-            return Ok(exists);
+            var temporaryPassword = await _authService.ResetPasswordAsAdminAsync(id);
+            if (temporaryPassword == null)
+                return NotFound();
+
+            return Ok(new { temporaryPassword });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error al verificar email: {Email}", email);
+            _logger.LogError(ex, "Error al restablecer la contraseña del usuario {UserId}", id);
+            return StatusCode(500, "Error interno del servidor");
+        }
+    }
+
+    [HttpPost("crear-veterinario")]
+    [Authorize(Roles = "Administrador")]
+    public async Task<ActionResult<UserDto>> CreateVeterinario(CrearVeterinarioDto dto)
+    {
+        try
+        {
+            var user = await _authService.CreateVeterinarioAsync(dto);
+            return Ok(user);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al crear veterinario {Email}", dto.Email);
             return StatusCode(500, "Error interno del servidor");
         }
     }
@@ -96,6 +138,13 @@ public class AuthController : ControllerBase
     [Authorize]
     public async Task<IActionResult> UpdateUser(int id, UserDto userDto)
     {
+        if (!User.IsInRole("Administrador"))
+        {
+            var selfIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(selfIdClaim, out var selfId) || selfId != id)
+                return Forbid();
+        }
+
         try
         {
             userDto.Id = id;
@@ -130,15 +179,13 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<UserDto>> GetCurrentUser()
     {
         try
-        {Console.WriteLine("Aqui Api paso autorizado");
+        {
             var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
                 return Unauthorized();
 
-            Console.WriteLine("Aqui Api paso autorizado");
             var user = await _authService.GetUserByIdAsync(userId);
             if (user == null) return NotFound();
-            Console.WriteLine("Aqui Api ok");
             return Ok(user);
         }
         catch (Exception ex)
@@ -149,8 +196,16 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [Authorize]
     public async Task<ActionResult<UserDto>> GetUser(int id)
     {
+        if (!User.IsInRole("Administrador"))
+        {
+            var selfIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(selfIdClaim, out var selfId) || selfId != id)
+                return Forbid();
+        }
+
         try
         {
             var user = await _authService.GetUserByIdAsync(id);

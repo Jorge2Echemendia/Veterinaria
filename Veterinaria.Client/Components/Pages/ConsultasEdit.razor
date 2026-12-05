@@ -1,126 +1,96 @@
 @page "/consultas/editar/{Id:int?}"
+@attribute [RequiresLogin]
 @inject IConsultaServiceApi ConsultaService
 @inject IMascotaServiceApi MascotaService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>@(Id.HasValue ? "Editar Consulta" : "Nueva Consulta") - Veterinaria</PageTitle>
+<PageTitle>@(Id.HasValue ? "Editar consulta — VetCare" : "Nueva consulta — VetCare")</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
-    <MudPaper Elevation="2" Class="pa-6">
-        <MudText Typo="Typo.h5" Class="mb-4">
-            @(Id.HasValue ? "Editar Consulta" : "Nueva Consulta")
-        </MudText>
+<PageHeader Eyebrow="Clínica"
+            Title="@(Id.HasValue ? "Editar consulta" : "Nueva consulta")"
+            Subtitle="Registra el diagnóstico, tratamiento y observaciones de la visita.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" OnClick="Cancelar">
+            Cancelar
+        </MudButton>
+    </Actions>
+</PageHeader>
 
-        <MudForm @ref="form" @bind-IsValid="isValid">
-            <MudGrid>
-                <MudItem xs="12" sm="6">
-                    <MudDatePicker @bind-Date="fecha"
-                                   Label="Fecha"
-                                   Variant="Variant.Outlined"
-                                   Required="true"
-                                   Class="mb-3" />
-                </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudTimePicker @bind-Time="hora"
-                                   Label="Hora"
-                                   Variant="Variant.Outlined"
-                                   Class="mb-3" />
-                </MudItem>
+<div class="surface-card card-pad">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title">Ficha clínica</h2>
+            <p class="card-sub">La fecha y el profesional se guardan con el registro</p>
+        </div>
+        <span class="pill soft-cyan">Consulta</span>
+    </div>
 
-                <MudItem xs="12" sm="6">
-                    <MudSelect T="int" @bind-Value="consulta.MascotaId" 
-                               Label="Mascota" 
-                               Variant="Variant.Outlined"
-                               Required="true"
-                               Class="mb-3">
-                        @foreach (var m in mascotas)
-                        {
-                            <MudSelectItem T="int" Value="m.Id">@m.Nombre</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudSelect T="int" @bind-Value="consulta.TipoConsultaId" 
-                               Label="Tipo de Consulta" 
-                               Variant="Variant.Outlined"
-                               Required="true"
-                               Class="mb-3">
-                        <MudSelectItem T="int" Value="1">Consulta General</MudSelectItem>
-                        <MudSelectItem T="int" Value="2">Emergencia</MudSelectItem>
-                        <MudSelectItem T="int" Value="3">Cirugía</MudSelectItem>
-                        <MudSelectItem T="int" Value="4">Vacunación</MudSelectItem>
-                        <MudSelectItem T="int" Value="5">Control</MudSelectItem>
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudNumericField T="decimal" 
-                                     @bind-Value="consulta.Precio" 
-                                     Label="Precio ($)" 
-                                     Variant="Variant.Outlined"
-                                     Min="0"
-                                     Decimals="2"
-                                     Class="mb-3" />
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudTextField T="string" 
-                                  @bind-Value="consulta.Motivo" 
-                                  Label="Motivo de la Consulta" 
-                                  Variant="Variant.Outlined"
-                                  Lines="2"
-                                  Required="true"
-                                  Class="mb-3" />
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudTextField T="string" 
-                                  @bind-Value="consulta.Diagnostico" 
-                                  Label="Diagnóstico" 
-                                  Variant="Variant.Outlined"
-                                  Lines="2"
-                                  Class="mb-3" />
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudTextField T="string" 
-                                  @bind-Value="consulta.Tratamiento" 
-                                  Label="Tratamiento" 
-                                  Variant="Variant.Outlined"
-                                  Lines="2"
-                                  Class="mb-3" />
-                </MudItem>
-
-                <MudItem xs="12">
-                    <MudTextField T="string" 
-                                  @bind-Value="consulta.Observaciones" 
-                                  Label="Observaciones" 
-                                  Variant="Variant.Outlined"
-                                  Lines="3"
-                                  Class="mb-3" />
-                </MudItem>
-            </MudGrid>
-
-            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-4">
-                <MudButton Variant="Variant.Outlined" 
-                           Color="Color.Default" 
-                           OnClick="Cancelar">
-                    Cancelar
-                </MudButton>
-                <MudButton Variant="Variant.Filled" 
-                           Color="Color.Primary"
-                           Disabled="@(!isValid || isSaving)"
-                           OnClick="Guardar">
-                    @if (isSaving)
+    <MudForm @ref="form" @bind-IsValid="isValid">
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="6" md="3">
+                <MudDatePicker @bind-Date="fecha" Label="Fecha"
+                               Variant="Variant.Outlined" Required="true" />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudTimePicker @bind-Time="hora" Label="Hora" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudSelect T="int?" @bind-Value="MascotaSeleccionada" Label="Mascota"
+                           Variant="Variant.Outlined" Required="true">
+                    @foreach (var m in mascotas)
                     {
-                        <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                        <MudSelectItem T="int?" Value="m.Id">@m.Nombre</MudSelectItem>
                     }
-                    @(Id.HasValue ? "Actualizar" : "Crear")
-                </MudButton>
-            </MudStack>
-        </MudForm>
-    </MudPaper>
-</MudContainer>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudSelect T="int?" @bind-Value="TipoConsultaSeleccionado" Label="Tipo de consulta"
+                           Variant="Variant.Outlined" Required="true">
+                    <MudSelectItem T="int?" Value="1">Consulta general</MudSelectItem>
+                    <MudSelectItem T="int?" Value="2">Emergencia</MudSelectItem>
+                    <MudSelectItem T="int?" Value="3">Cirugía</MudSelectItem>
+                    <MudSelectItem T="int?" Value="4">Vacunación</MudSelectItem>
+                    <MudSelectItem T="int?" Value="5">Control</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudNumericField T="decimal" @bind-Value="consulta.Precio" Label="Precio ($)"
+                                 Variant="Variant.Outlined" Min="0" Decimals="2" />
+            </MudItem>
+            <MudItem xs="12" md="9">
+                <MudTextField T="string" @bind-Value="consulta.Motivo" Label="Motivo de la consulta"
+                              Variant="Variant.Outlined" Lines="2" Required="true" />
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="consulta.Diagnostico" Label="Diagnóstico"
+                              Variant="Variant.Outlined" Lines="3" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="consulta.Tratamiento" Label="Tratamiento"
+                              Variant="Variant.Outlined" Lines="3" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="consulta.Observaciones" Label="Observaciones"
+                              Variant="Variant.Outlined" Lines="4" />
+            </MudItem>
+        </MudGrid>
+
+        <div class="form-actions">
+            <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancelar">
+                Cancelar
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.Check"
+                       Disabled="@(!isValid || isSaving)" OnClick="Guardar">
+                @(Id.HasValue ? "Guardar cambios" : "Crear consulta")
+            </MudButton>
+        </div>
+    </MudForm>
+</div>
 
 @code {
     [Parameter]
@@ -133,6 +103,18 @@
     private TimeSpan? hora = TimeSpan.FromHours(DateTime.Now.Hour);
     private bool isValid;
     private bool isSaving;
+
+    private int? MascotaSeleccionada
+    {
+        get => consulta.MascotaId == 0 ? null : consulta.MascotaId;
+        set => consulta.MascotaId = value ?? 0;
+    }
+
+    private int? TipoConsultaSeleccionado
+    {
+        get => consulta.TipoConsultaId == 0 ? null : consulta.TipoConsultaId;
+        set => consulta.TipoConsultaId = value ?? 0;
+    }
 
     protected override async Task OnInitializedAsync()
     {

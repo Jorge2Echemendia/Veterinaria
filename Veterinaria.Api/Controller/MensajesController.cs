@@ -52,6 +52,11 @@ public class MensajesController : ControllerBase
     {
         var mensaje = await _mensajeService.GetByIdAsync(id);
         if (mensaje == null) return NotFound();
+
+        var userId = GetUserId();
+        if (!User.IsInRole("Administrador") && mensaje.RemitenteId != userId && mensaje.DestinatarioId != userId)
+            return Forbid();
+
         return Ok(mensaje);
     }
 
@@ -75,6 +80,10 @@ public class MensajesController : ControllerBase
                 });
 
             return Ok(mensaje);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
         }
         catch (Exception ex)
         {
@@ -105,6 +114,10 @@ public class MensajesController : ControllerBase
         catch (KeyNotFoundException ex)
         {
             return NotFound(ex.Message);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
         catch (Exception ex)
         {

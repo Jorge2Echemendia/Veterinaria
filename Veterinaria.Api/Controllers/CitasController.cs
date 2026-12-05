@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Veterinaria.API.Hubs;
+using Veterinaria.API.Security;
 using Veterinaria.Application.DTOs.Cita;
 using Veterinaria.Application.Interface;
 using Veterinaria.Domain.Enums;
@@ -21,10 +22,14 @@ public class CitasController : ControllerBase
     private readonly IVeterinarioInterface _veterinarioRepository;
     private readonly IClienteRepository _clienteRepository;
     private readonly IUsersInterface _userRepository;
+    private readonly ICitaInterface _citaRepository;
+    private readonly IMascotaInterface _mascotaRepository;
+    private readonly CurrentUserAccess _access;
 
     public CitasController(ICitaService citaService, INotificacionService notificacionService,
         IHubContext<NotificationHub> hubContext, IVeterinarioInterface veterinarioRepository,
-        IClienteRepository clienteRepository, IUsersInterface userRepository)
+        IClienteRepository clienteRepository, IUsersInterface userRepository,
+        ICitaInterface citaRepository, IMascotaInterface mascotaRepository, CurrentUserAccess access)
     {
         _citaService = citaService;
         _notificacionService = notificacionService;
@@ -32,6 +37,9 @@ public class CitasController : ControllerBase
         _veterinarioRepository = veterinarioRepository;
         _clienteRepository = clienteRepository;
         _userRepository = userRepository;
+        _citaRepository = citaRepository;
+        _mascotaRepository = mascotaRepository;
+        _access = access;
     }
 
     [HttpPost]
@@ -40,6 +48,21 @@ public class CitasController : ControllerBase
     {
         try
         {
+            var cliente = await _access.GetClienteAsync();
+            if (cliente == null)
+                return Forbid();
+
+            var mascota = await _mascotaRepository.GetByIdAsync(dto.MascotaId);
+            if (mascota == null)
+                return BadRequest("La mascota indicada no existe");
+
+            // El cliente solo puede pedir citas para sus propias mascotas.
+            if (mascota.ClienteId != cliente.Id)
+                return Forbid();
+
+            // El dueño de la cita se toma del token, nunca del cuerpo de la petición.
+            dto.ClienteId = cliente.Id;
+
             var cita = await _citaService.SolicitarAsync(dto);
             var vet = await _veterinarioRepository.GetByIdAsync(dto.VeterinarioId);
             if (vet?.UserId != null)
@@ -60,9 +83,9 @@ public class CitasController : ControllerBase
     [Authorize(Roles = "Cliente")]
     public async Task<ActionResult> GetMisCitas()
     {
-        var clienteId = ObtenerClienteId();
-        if (clienteId == null) return Unauthorized();
-        var citas = await _citaService.GetByClienteIdAsync(clienteId.Value);
+        var cliente = await _access.GetClienteAsync();
+        if (cliente == null) return Unauthorized();
+        var citas = await _citaService.GetByClienteIdAsync(cliente.Id);
         return Ok(citas);
     }
 
@@ -70,9 +93,9 @@ public class CitasController : ControllerBase
     [Authorize(Roles = "Veterinario")]
     public async Task<ActionResult> GetMisCitasVet()
     {
-        var vetId = ObtenerVeterinarioId();
-        if (vetId == null) return Unauthorized();
-        var citas = await _citaService.GetByVeterinarioIdAsync(vetId.Value);
+        var veterinario = await _access.GetVeterinarioAsync();
+        if (veterinario == null) return Unauthorized();
+        var citas = await _citaService.GetByVeterinarioIdAsync(veterinario.Id);
         return Ok(citas);
     }
 
@@ -80,9 +103,9 @@ public class CitasController : ControllerBase
     [Authorize(Roles = "Veterinario")]
     public async Task<ActionResult> GetPendientes()
     {
-        var vetId = ObtenerVeterinarioId();
-        if (vetId == null) return Unauthorized();
-        var citas = await _citaService.GetPendientesByVeterinarioIdAsync(vetId.Value);
+        var veterinario = await _access.GetVeterinarioAsync();
+        if (veterinario == null) return Unauthorized();
+        var citas = await _citaService.GetPendientesByVeterinarioIdAsync(veterinario.Id);
         return Ok(citas);
     }
 
@@ -92,6 +115,18 @@ public class CitasController : ControllerBase
     {
         try
         {
+            var veterinario = await _access.GetVeterinarioAsync();
+            if (veterinario == null)
+                return Forbid();
+
+            var citaExistente = await _citaRepository.GetByIdAsync(id);
+            if (citaExistente == null)
+                return NotFound($"No se encontró la cita con ID {id}");
+
+            // Solo el veterinario asignado puede confirmar su propia cita.
+            if (citaExistente.VeterinarioId != veterinario.Id)
+                return Forbid();
+
             var cita = await _citaService.ConfirmarAsync(id);
             var msg = $"Cita confirmada para {cita.MascotaNombre} el {cita.FechaSolicitada:dd/MM}";
             var user = await ObtenerUserDeCliente(cita.ClienteId);
@@ -114,6 +149,17 @@ public class CitasController : ControllerBase
     {
         try
         {
+            var veterinario = await _access.GetVeterinarioAsync();
+            if (veterinario == null)
+                return Forbid();
+
+            var citaExistente = await _citaRepository.GetByIdAsync(id);
+            if (citaExistente == null)
+                return NotFound($"No se encontró la cita con ID {id}");
+
+            if (citaExistente.VeterinarioId != veterinario.Id)
+                return Forbid();
+
             var cita = await _citaService.RechazarAsync(id);
             var msg = $"Cita rechazada para {cita.MascotaNombre}";
             var user = await ObtenerUserDeCliente(cita.ClienteId);
@@ -136,6 +182,18 @@ public class CitasController : ControllerBase
     {
         try
         {
+            var cliente = await _access.GetClienteAsync();
+            if (cliente == null)
+                return Forbid();
+
+            var citaExistente = await _citaRepository.GetByIdAsync(id);
+            if (citaExistente == null)
+                return NotFound($"No se encontró la cita con ID {id}");
+
+            // Solo el dueño de la cita puede cancelarla.
+            if (citaExistente.ClienteId != cliente.Id)
+                return Forbid();
+
             var cita = await _citaService.CancelarAsync(id);
             return Ok(cita);
         }
@@ -149,17 +207,5 @@ public class CitasController : ControllerBase
     {
         var cliente = await _clienteRepository.GetByIdAsync(clienteId);
         return cliente?.UserId != null ? await _userRepository.GetByIdAsync(cliente.UserId) : null;
-    }
-
-    private int? ObtenerClienteId()
-    {
-        var claim = User.FindFirst("ClienteId");
-        return claim != null ? int.Parse(claim.Value) : null;
-    }
-
-    private int? ObtenerVeterinarioId()
-    {
-        var claim = User.FindFirst("VeterinarioId");
-        return claim != null ? int.Parse(claim.Value) : null;
     }
 }

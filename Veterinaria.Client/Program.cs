@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor.Services;
+using System.Globalization;
 using Veterinaria.Client;
 using Veterinaria.Client.Components;
 using Veterinaria.Client.Components.Pages;
@@ -7,6 +8,10 @@ using Veterinaria.Client.Interface;
 using Veterinaria.Client.Service;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var culture = new CultureInfo("es-DO");
+CultureInfo.DefaultThreadCurrentCulture = culture;
+CultureInfo.DefaultThreadCurrentUICulture = culture;
 
 builder.WebHost.UseStaticWebAssets();
 builder.WebHost.UseUrls("https://localhost:5000");
@@ -36,6 +41,10 @@ builder.Services.AddScoped<IDashboardServiceApi, DashboardService>();
 builder.Services.AddScoped<NotificationSignalRService>();
 
 builder.Services.AddMudServices();
+
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddAuthorizationCore();
+builder.Services.AddScoped<AuthenticationStateProvider, JwtAuthenticationStateProvider>();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

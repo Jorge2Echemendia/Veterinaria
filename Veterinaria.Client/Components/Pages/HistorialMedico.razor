@@ -1,113 +1,167 @@
 @page "/historial/{MascotaId:int}"
+@attribute [RequiresLogin]
 @inject IHistorialMedicoServiceApi HistorialService
 @inject IMascotaServiceApi MascotaService
 @inject IAuthServiceApi AuthService
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 
-<MudContainer>
-    <MudText Typo="Typo.h4" Class="mb-4">
-        <MudIcon Icon="@Icons.Material.Filled.MedicalServices" Class="mr-2" />
-        Historial Médico - @mascota?.Nombre
-    </MudText>
+<PageTitle>Historial médico — VetCare</PageTitle>
 
-    @if (mascota != null)
-    {
-        <MudCard Class="mb-4">
-            <MudCardContent>
-                <MudText Typo="Typo.body1">
-                    <strong>Especie:</strong> @mascota.EspecieNombre |
-                    <strong>Raza:</strong> @mascota.Raza |
-                    <strong>Sexo:</strong> @mascota.Sexo |
-                    <strong>Edad:</strong> @mascota.Edad años
-                </MudText>
-            </MudCardContent>
-        </MudCard>
-    }
-
-    @if (userRole == "Cliente" || userRole == "Administrador")
-    {
-        <MudPaper Class="pa-4 mb-4">
-            <MudText Typo="Typo.h6" Class="mb-2">Subir Archivo</MudText>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => showFileInput = true)">
-                Seleccionar archivo
+<PageHeader Eyebrow="Paciente" Title="@($"Historial de {mascota?.Nombre ?? "la mascota"}")"
+            Subtitle="Documentos, exámenes y registros clínicos del paciente.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" Href="/mascotas">
+            Volver
+        </MudButton>
+        @if (userRole is "Veterinario" or "Administrador")
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                       StartIcon="@Icons.Material.Rounded.Download"
+                       OnClick="ExportarPdf" Disabled="@exporting">
+                @(exporting ? "Generando PDF…" : "Exportar PDF")
             </MudButton>
-            @if (showFileInput)
+        }
+    </Actions>
+</PageHeader>
+
+@if (mascota != null)
+{
+    <div class="surface-card card-pad mb-4">
+        <div class="d-flex flex-wrap align-center" style="gap:14px;">
+            <PetAvatar Nombre="@mascota.Nombre" Seed="@mascota.Id" />
+            <div class="flex-grow-1">
+                <h2 class="card-title" style="font-size:1.05rem;">@mascota.Nombre</h2>
+                <p class="card-sub" style="margin:2px 0 0;">@mascota.EspecieNombre · @mascota.Raza</p>
+            </div>
+            <span class="pill">ID #@mascota.Id</span>
+        </div>
+
+        <div class="divider-soft"></div>
+
+        <div class="detail-grid">
+            <div class="detail-item">
+                <div class="label">Especie</div>
+                <div class="value">@mascota.EspecieNombre</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Raza</div>
+                <div class="value">@(string.IsNullOrWhiteSpace(mascota.Raza) ? "—" : mascota.Raza)</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Sexo</div>
+                <div class="value">@(mascota.Sexo == "M" ? "Macho" : mascota.Sexo == "F" ? "Hembra" : "—")</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Edad</div>
+                <div class="value">@mascota.Edad años</div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (userRole is "Cliente" or "Administrador")
+{
+    <div class="surface-card card-pad mb-4">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Subir un documento</h2>
+                <p class="card-sub">PDF o imágenes de hasta 20 MB</p>
+            </div>
+            <span class="pill soft-violet">Archivo</span>
+        </div>
+
+        <div class="upload-zone">
+            <MudIcon Icon="@Icons.Material.Rounded.CloudUpload" />
+            @if (selectedFileName == null)
             {
-                <InputFile OnChange="@OnFilesChanged" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" class="mt-2" />
-            }
-            @if (selectedFileBytes != null)
-            {
-                <MudText Class="mt-2">Archivo: @selectedFileName</MudText>
-                <MudTextField @bind-Value="descripcionInput" Label="Descripción (opcional)" Class="mt-2" />
-                <MudButton Variant="Variant.Filled" Color="Color.Success" Class="mt-2" OnClick="SubirArchivo"
-                    Disabled="@uploading">
-                    @(uploading ? "Subiendo..." : "Subir")
+                <div>
+                    <p class="card-title" style="font-size:.92rem;">Selecciona un archivo</p>
+                    <p class="card-sub" style="margin:2px 0 0;">Exámenes, radiografías o recetas</p>
+                </div>
+                <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                           OnClick="@(() => showFileInput = true)">
+                    Elegir archivo
                 </MudButton>
             }
-            @if (!string.IsNullOrEmpty(uploadMessage))
+            else
             {
-                <MudAlert Severity="@uploadSeverity" Class="mt-2">@uploadMessage</MudAlert>
+                <div>
+                    <p class="card-title" style="font-size:.92rem;">@selectedFileName</p>
+                    <p class="card-sub" style="margin:2px 0 0;">Listo para subir</p>
+                </div>
             }
-        </MudPaper>
-    }
+            @if (showFileInput)
+            {
+                <InputFile OnChange="@OnFilesChanged" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" />
+            }
+        </div>
 
-    @if (userRole == "Veterinario" || userRole == "Administrador")
-    {
-        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download"
-            OnClick="ExportarPdf" Class="mb-4" Disabled="@exporting">
-            @(exporting ? "Generando PDF..." : "Exportar PDF")
-        </MudButton>
-    }
+        @if (selectedFileBytes != null)
+        {
+            <div class="mt-4">
+                <MudTextField @bind-Value="descripcionInput" Label="Descripción (opcional)"
+                              Variant="Variant.Outlined" Lines="2" Class="mb-3" />
+                <div class="form-actions" style="margin-top:0; padding-top:0; border:0;">
+                    <MudButton Variant="Variant.Text" Color="Color.Default"
+                               OnClick="LimpiarSeleccion">Descartar</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.CloudUpload"
+                               OnClick="SubirArchivo" Disabled="@uploading">
+                        @(uploading ? "Subiendo…" : "Subir archivo")
+                    </MudButton>
+                </div>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(uploadMessage))
+        {
+            <MudAlert Severity="@uploadSeverity" Class="mt-4" Dense="true">@uploadMessage</MudAlert>
+        }
+    </div>
+}
+
+<div class="surface-card card-pad">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title">Registros</h2>
+            <p class="card-sub">Archivos y documentos del historial</p>
+        </div>
+        <span class="pill soft-cyan">@registros.Count</span>
+    </div>
 
     @if (registros.Any())
     {
-        <MudTable Items="@registros" Dense="true" Hover="true" Class="mt-2">
-            <HeaderContent>
-                <MudTh>Fecha</MudTh>
-                <MudTh>Tipo</MudTh>
-                <MudTh>Descripción</MudTh>
-                <MudTh>Archivo</MudTh>
-                @if (userRole == "Veterinario" || userRole == "Administrador")
-                {
-                    <MudTh>Acciones</MudTh>
-                }
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Fecha">@context.Fecha.ToString("dd/MM/yyyy HH:mm")</MudTd>
-                <MudTd DataLabel="Tipo">
-                    <MudChip T="string" Size="Size.Small" Color="@(context.Tipo == "PDF" ? Color.Info : Color.Warning)">
-                        @context.Tipo
-                    </MudChip>
-                </MudTd>
-                <MudTd DataLabel="Descripción">@context.Descripcion</MudTd>
-                <MudTd DataLabel="Archivo">
-                    @if (context.EsImagen)
+        <div class="stack">
+            @foreach (var registro in registros)
+            {
+                <div class="list-row" style="padding:14px 0;">
+                    <span class="icon-tile tone-@(registro.Tipo == "PDF" ? "rose" : "cyan")">
+                        <MudIcon Icon="@(registro.Tipo == "PDF" ? Icons.Material.Rounded.PictureAsPdf : Icons.Material.Rounded.Image)" />
+                    </span>
+                    <div class="grow">
+                        <p class="title">@(string.IsNullOrWhiteSpace(registro.Descripcion) ? registro.Tipo : registro.Descripcion)</p>
+                        <p class="meta">@registro.Fecha.ToString("dd/MM/yyyy HH:mm") · @registro.Tipo</p>
+                    </div>
+                    <MudIconButton Icon="@Icons.Material.Rounded.OpenInNew" Size="Size.Small"
+                                   title="Ver archivo" OnClick="@(() => VerArchivo(registro.ArchivoUrl))" />
+                    @if (userRole is "Veterinario" or "Administrador")
                     {
-                        <MudIconButton Icon="@Icons.Material.Filled.Image" Size="Size.Small"
-                            OnClick="@(() => VerArchivo(context.ArchivoUrl))" Title="Ver imagen" />
+                        <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small"
+                                       title="Eliminar" OnClick="@(() => Eliminar(registro.Id))" />
                     }
-                    else
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.PictureAsPdf" Size="Size.Small" Color="Color.Error"
-                            OnClick="@(() => VerArchivo(context.ArchivoUrl))" Title="Ver PDF" />
-                    }
-                </MudTd>
-                @if (userRole == "Veterinario" || userRole == "Administrador")
-                {
-                    <MudTd DataLabel="Acciones">
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                            OnClick="@(() => Eliminar(context.Id))" Title="Eliminar" />
-                    </MudTd>
-                }
-            </RowTemplate>
-        </MudTable>
+                </div>
+            }
+        </div>
     }
     else
     {
-        <MudAlert Severity="Severity.Info" Class="mt-4">No hay registros en el historial médico de esta mascota.</MudAlert>
+        <EmptyState Icon="@Icons.Material.Rounded.FolderOpen" Tone="violet"
+                    Title="Historial vacío"
+                    Text="Cuando se suba un examen o documento aparecerá aquí." />
     }
-</MudContainer>
+</div>
 
 @code {
     [Parameter] public int MascotaId { get; set; }
@@ -150,6 +204,13 @@
             selectedFileBytes = ms.ToArray();
             showFileInput = false;
         }
+    }
+
+    private void LimpiarSeleccion()
+    {
+        selectedFileBytes = null;
+        selectedFileName = null;
+        descripcionInput = null;
     }
 
     private async Task SubirArchivo()

@@ -1,88 +1,150 @@
 @page "/veterinarios/editar/{Id:int?}"
+@attribute [RequiresLogin]
 @inject IVeterinariaServiceApi VeterinarioService
+@inject IAuthServiceApi AuthService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>@("Editar Veterinario") - Veterinaria</PageTitle>
+<PageTitle>@(Id.HasValue ? "Editar veterinario — VetCare" : "Nuevo veterinario — VetCare")</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-4">
-    <MudPaper Elevation="2" Class="pa-6">
-        <MudText Typo="Typo.h5" Class="mb-4">
-            @("Editar Veterinario")
-        </MudText>
+<PageHeader Eyebrow="Equipo" Title="@(Id.HasValue ? "Editar veterinario" : "Nuevo veterinario")"
+            Subtitle="@(Id.HasValue ? "Estos datos aparecen en el directorio público del equipo." : "Crea la cuenta de acceso y el perfil profesional del veterinario.")">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" OnClick="Cancelar">
+            Cancelar
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<div class="split-2">
+    <div class="surface-card card-pad">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Datos del profesional</h2>
+                <p class="card-sub">@(Id.HasValue ? "Nombre y especialidad" : "Cuenta de acceso y especialidad")</p>
+            </div>
+        </div>
 
         <MudForm @ref="form" @bind-IsValid="isValid">
-            <MudGrid>
-                <MudItem xs="12">
-                    <MudTextField T="string" 
-                                  @bind-Value="veterinario.VeterinarioNombre" 
-                                  Label="Nombre Completo" 
-                                  Variant="Variant.Outlined"
-                                  Class="mb-3" />
-                </MudItem>
+            @if (Id.HasValue)
+            {
+                <MudTextField T="string" @bind-Value="veterinario.VeterinarioNombre"
+                              Label="Nombre completo" Variant="Variant.Outlined" Class="mb-4" />
 
-                <MudItem xs="12">
-                    <MudSelect T="string" @bind-Value="veterinario.Especialidad" 
-                               Label="Especialidad" 
-                               Variant="Variant.Outlined"
-                               Required="true"
-                               RequiredError="La especialidad es requerida"
-                               Class="mb-3">
-                        <MudSelectItem T="string" Value="@("Medicina General")">Medicina General</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("Dermatología")">Dermatología</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("Cardiología")">Cardiología</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("Oftalmología")">Oftalmología</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("Odontología")">Odontología</MudSelectItem>
-                    </MudSelect>
-                </MudItem>
+                <MudSelect T="string" @bind-Value="veterinario.Especialidad"
+                           Label="Especialidad" Variant="Variant.Outlined"
+                           Required="true" RequiredError="La especialidad es requerida"
+                           Class="mb-4">
+                    @foreach (var especialidad in Especialidades)
+                    {
+                        <MudSelectItem T="string" Value="@especialidad">@especialidad</MudSelectItem>
+                    }
+                </MudSelect>
 
-                @if (!Id.HasValue)
-                {
-                    <MudItem xs="12">
-                        <MudNumericField T="int" 
-                                         @bind-Value="veterinario.UserId" 
-                                         Label="ID de Usuario" 
-                                         Variant="Variant.Outlined"
-                                         Required="true"
-                                         RequiredError="El ID de usuario es requerido"
-                                         Class="mb-3" />
+                <MudSwitch @bind-Value="veterinario.Activo" Label="Activo en el directorio"
+                           Color="Color.Success" />
+            }
+            else
+            {
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="crear.Nombre" Label="Nombre"
+                                      Variant="Variant.Outlined" Required="true"
+                                      RequiredError="El nombre es requerido" />
                     </MudItem>
-                }
-            </MudGrid>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="crear.Apellido" Label="Apellido"
+                                      Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudTextField T="string" @bind-Value="crear.Email" Label="Email"
+                                      Variant="Variant.Outlined" InputType="InputType.Email"
+                                      Required="true" RequiredError="El email es requerido" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="crear.Telefono" Label="Teléfono"
+                                      Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="crear.Password" Label="Contraseña inicial"
+                                      Variant="Variant.Outlined" InputType="InputType.Password"
+                                      Required="true" RequiredError="La contraseña es requerida"
+                                      HelperText="Mínimo 8 caracteres" />
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudSelect T="string" @bind-Value="crear.Especialidad"
+                                   Label="Especialidad" Variant="Variant.Outlined"
+                                   Required="true" RequiredError="La especialidad es requerida">
+                            @foreach (var especialidad in Especialidades)
+                            {
+                                <MudSelectItem T="string" Value="@especialidad">@especialidad</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                </MudGrid>
 
-            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-4">
-                <MudButton Variant="Variant.Outlined" 
-                           Color="Color.Default" 
-                           OnClick="Cancelar">
+                <div class="soft-note mt-4">
+                    <MudIcon Icon="@Icons.Material.Rounded.Info" />
+                    <span>Comparte esta contraseña inicial con el veterinario para que pueda iniciar sesión.</span>
+                </div>
+            }
+
+            <div class="form-actions">
+                <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancelar">
                     Cancelar
                 </MudButton>
-                <MudButton Variant="Variant.Filled" 
-                           Color="Color.Primary"
-                           Disabled="@(!isValid || isSaving)"
-                           OnClick="Guardar">
-                    @if (isSaving)
-                    {
-                        <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
-                    }
-                    @( "Actualizar")                                                                                                                                        )
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.Check"
+                           Disabled="@(!isValid || isSaving)" OnClick="Guardar">
+                    @(Id.HasValue ? "Guardar cambios" : "Crear veterinario")
                 </MudButton>
-            </MudStack>
+            </div>
         </MudForm>
-    </MudPaper>
-</MudContainer>
+    </div>
+
+    <aside class="surface-card card-pad">
+        <span class="icon-tile tone-violet lg">
+            <MudIcon Icon="@Icons.Material.Rounded.Badge" />
+        </span>
+        <h3 class="card-title mt-4">Perfil público</h3>
+        <p class="card-sub">
+            Los clientes verán el nombre y la especialidad en el directorio y podrán enviarte mensajes.
+        </p>
+
+        <div class="soft-note mt-4">
+            <MudIcon Icon="@Icons.Material.Rounded.Visibility" />
+            <span>Mantén la especialidad actualizada para recibir solicitudes adecuadas.</span>
+        </div>
+    </aside>
+</div>
 
 @code {
+    private static readonly string[] Especialidades =
+    {
+        "Medicina General", "Cirugía", "Dermatología", "Cardiología",
+        "Oftalmología", "Odontología", "Neurología"
+    };
+
     [Parameter]
     public int? Id { get; set; }
 
     private MudForm? form;
     private VeterinariaDtos veterinario = new();
+    private CrearVeterinarioDto crear = new();
     private bool isValid;
     private bool isSaving;
 
     protected override async Task OnInitializedAsync()
     {
+        var currentUser = await AuthService.GetCurrentUserAsync();
+        if (currentUser?.Rol != "Administrador")
+        {
+            Snackbar.Add("Solo un administrador puede gestionar el equipo veterinario", Severity.Warning);
+            Navigation.NavigateTo("/veterinarios");
+            return;
+        }
+
         if (Id.HasValue)
         {
             await CargarVeterinario();
@@ -93,7 +155,7 @@
     {
         try
         {
-            var result = await VeterinarioService.GetByIdAsync(Id.Value);
+            var result = await VeterinarioService.GetByIdAsync(Id!.Value);
             if (result != null)
             {
                 veterinario = result;
@@ -121,10 +183,9 @@
         isSaving = true;
         try
         {
-            bool success;
             if (Id.HasValue)
             {
-                success = await VeterinarioService.UpdateAsync(Id.Value, veterinario);
+                var success = await VeterinarioService.UpdateAsync(Id.Value, veterinario);
                 if (success)
                 {
                     Snackbar.Add("Veterinario actualizado correctamente", Severity.Success);
@@ -133,6 +194,25 @@
                 else
                 {
                     Snackbar.Add("Error al actualizar el veterinario", Severity.Error);
+                }
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(crear.Especialidad))
+                {
+                    Snackbar.Add("Selecciona una especialidad", Severity.Warning);
+                    return;
+                }
+
+                var result = await AuthService.CreateVeterinarioAsync(crear);
+                if (result != null)
+                {
+                    Snackbar.Add("Veterinario creado correctamente", Severity.Success);
+                    Navigation.NavigateTo("/veterinarios");
+                }
+                else
+                {
+                    Snackbar.Add("No se pudo crear el veterinario. Revisa el email y la contraseña.", Severity.Error);
                 }
             }
         }

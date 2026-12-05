@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Veterinaria.API.Security;
 using Veterinaria.Application.DTOs.PesoHistorial;
 using Veterinaria.Application.Interface;
 
@@ -11,15 +12,20 @@ namespace Veterinaria.API.Controllers;
 public class PesoController : ControllerBase
 {
     private readonly IPesoHistorialService _pesoService;
+    private readonly CurrentUserAccess _access;
 
-    public PesoController(IPesoHistorialService pesoService)
+    public PesoController(IPesoHistorialService pesoService, CurrentUserAccess access)
     {
         _pesoService = pesoService;
+        _access = access;
     }
 
     [HttpGet("mascota/{mascotaId}")]
     public async Task<ActionResult> GetByMascota(int mascotaId)
     {
+        if (!await _access.CanAccessMascotaAsync(mascotaId))
+            return Forbid();
+
         var pesos = await _pesoService.GetByMascotaIdAsync(mascotaId);
         return Ok(pesos);
     }
@@ -27,6 +33,9 @@ public class PesoController : ControllerBase
     [HttpPost]
     public async Task<ActionResult> Create([FromBody] CrearPesoDto dto)
     {
+        if (!await _access.CanAccessMascotaAsync(dto.MascotaId))
+            return Forbid();
+
         var peso = await _pesoService.CreateAsync(dto);
         return Ok(peso);
     }

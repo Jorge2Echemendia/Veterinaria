@@ -1,63 +1,107 @@
 @page "/mascotas/{MascotaId:int}/peso"
+@attribute [RequiresLogin]
 @inject IPesoServiceApi PesoService
 @inject IMascotaServiceApi MascotaService
 @inject IAuthServiceApi AuthService
 
-<MudContainer>
-    <MudText Typo="Typo.h4" Class="mb-4">
-        <MudIcon Icon="@Icons.Material.Filled.MonitorWeight" Class="mr-2" />
-        Historial de Peso - @mascota?.Nombre
-    </MudText>
+<PageTitle>Historial de peso — VetCare</PageTitle>
 
-    @if (mascota != null)
-    {
-        <MudCard Class="mb-4">
-            <MudCardContent>
-                <MudText>Peso actual: <strong>@mascota.Peso kg</strong></MudText>
-            </MudCardContent>
-        </MudCard>
-    }
+<PageHeader Eyebrow="Seguimiento" Title="@($"Peso de {mascota?.Nombre ?? "la mascota"}")"
+            Subtitle="Evolución del peso y notas de cada control.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" Href="/mascotas">
+            Volver
+        </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.Vaccines"
+                   Href="@($"/mascotas/{MascotaId}/vacunas")">
+            Ver vacunas
+        </MudButton>
+    </Actions>
+</PageHeader>
 
-    <MudPaper Class="pa-4 mb-4">
-        <MudText Typo="Typo.h6" Class="mb-2">Registrar Peso</MudText>
-        <MudGrid>
-            <MudItem xs="12" md="3">
-                <MudNumericField @bind-Value="nuevoPeso.Peso" Label="Peso (kg)" Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12" md="3">
-                <MudDatePicker Label="Fecha" @bind-Value="nuevoPeso.Fecha" Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12" md="6">
-                <MudTextField @bind-Value="nuevoPeso.Notas" Label="Notas" Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="AgregarPeso" Disabled="@creando">
-                    @(creando ? "Guardando..." : "Guardar Peso")
-                </MudButton>
-            </MudItem>
-        </MudGrid>
-    </MudPaper>
+<MudGrid Spacing="3">
+    <MudItem xs="12" sm="4">
+        <StatCard Icon="@Icons.Material.Rounded.MonitorWeight" Tone="cyan" Label="Peso actual"
+                  Value="@(mascota != null ? $"{mascota.Peso:0.0} kg" : "—")" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <StatCard Icon="@Icons.Material.Rounded.History" Tone="violet" Label="Registros"
+                  Value="@pesos.Count.ToString()" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <StatCard Icon="@Icons.Material.Rounded.TrendingUp" Tone="emerald" Label="Último cambio"
+                  Value="@UltimoCambio" Hint="@(UltimoCambioFecha)" />
+    </MudItem>
+</MudGrid>
 
-    <MudTable Items="@pesos" Dense="true" Hover="true">
-        <HeaderContent>
-            <MudTh>Fecha</MudTh>
-            <MudTh>Peso (kg)</MudTh>
-            <MudTh>Notas</MudTh>
-            <MudTh>Acciones</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd>@context.Fecha.ToString("dd/MM/yyyy")</MudTd>
-            <MudTd>@context.Peso.ToString("F2")</MudTd>
-            <MudTd>@context.Notas</MudTd>
-            <MudTd>
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => Eliminar(context.Id))" />
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText>No hay registros de peso.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-</MudContainer>
+<div class="split-2 mt-4">
+    <div class="surface-card card-pad">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Historial de registros</h2>
+                <p class="card-sub">Cada control de peso queda guardado</p>
+            </div>
+            <span class="pill">@pesos.Count</span>
+        </div>
+
+        @if (pesos.Any())
+        {
+            <MudTable Items="@pesos" Hover="true" Elevation="0" Class="bg-transparent" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Fecha</MudTh>
+                    <MudTh>Peso</MudTh>
+                    <MudTh>Notas</MudTh>
+                    <MudTh></MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Fecha"><span class="muted">@context.Fecha.ToString("dd MMM yyyy")</span></MudTd>
+                    <MudTd DataLabel="Peso">
+                        <span style="font-weight:600;">@context.Peso.ToString("F2") kg</span>
+                    </MudTd>
+                    <MudTd DataLabel="Notas">
+                        <span class="muted">@(string.IsNullOrWhiteSpace(context.Notas) ? "—" : context.Notas)</span>
+                    </MudTd>
+                    <MudTd DataLabel="Acciones">
+                        <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small"
+                                       title="Eliminar" OnClick="@(() => Eliminar(context.Id))" />
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+        else
+        {
+            <EmptyState Icon="@Icons.Material.Rounded.MonitorWeight" Tone="cyan"
+                        Title="Sin registros de peso"
+                        Text="Añade el primer control para empezar a ver la evolución." />
+        }
+    </div>
+
+    <aside class="surface-card card-pad">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Registrar peso</h2>
+                <p class="card-sub">Control de hoy</p>
+            </div>
+        </div>
+
+        <MudNumericField @bind-Value="nuevoPeso.Peso" Label="Peso (kg)"
+                         Variant="Variant.Outlined" Min="0" Decimals="2" Class="mb-3" />
+        <MudDatePicker Label="Fecha" @bind-Value="nuevoPeso.Fecha"
+                       Variant="Variant.Outlined" Class="mb-3" />
+        <MudTextField @bind-Value="nuevoPeso.Notas" Label="Notas"
+                      Variant="Variant.Outlined" Lines="3" />
+
+        <div class="form-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                       StartIcon="@Icons.Material.Rounded.Add"
+                       OnClick="AgregarPeso" Disabled="@creando">
+                @(creando ? "Guardando…" : "Guardar registro")
+            </MudButton>
+        </div>
+    </aside>
+</div>
 
 @code {
     [Parameter] public int MascotaId { get; set; }
@@ -66,6 +110,26 @@
     private List<PesoHistorialDto> pesos = new();
     private bool creando;
     private CrearPesoDto nuevoPeso = new() { Fecha = DateTime.Today };
+
+    private string UltimoCambio
+    {
+        get
+        {
+            var ordenados = pesos.OrderBy(p => p.Fecha).ToList();
+            if (ordenados.Count < 2) return "—";
+            var diff = ordenados[^1].Peso - ordenados[^2].Peso;
+            return $"{(diff >= 0 ? "+" : "")}{diff:0.00} kg";
+        }
+    }
+
+    private string? UltimoCambioFecha
+    {
+        get
+        {
+            var ordenados = pesos.OrderBy(p => p.Fecha).ToList();
+            return ordenados.Count < 2 ? null : ordenados[^1].Fecha.ToString("dd MMM");
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

@@ -1,75 +1,161 @@
 @page "/veterinarios"
+@attribute [RequiresLogin]
 @inject IVeterinariaServiceApi VeterinarioService
 @inject NavigationManager Navigation
 @inject IAuthServiceApi AuthService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
-<PageTitle>Veterinarios - Veterinaria</PageTitle>
+<PageTitle>Veterinarios — VetCare</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
-    <MudText Typo="Typo.h4" Class="mb-4">Nuestro Equipo de Veterinarios</MudText>
+<PageHeader Eyebrow="Equipo" Title="Nuestros veterinarios"
+            Subtitle="Especialistas disponibles para el cuidado de tus mascotas.">
+    <Actions>
+        @if (user?.Rol == "Administrador")
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.PersonAdd" OnClick="NuevoVeterinario">
+                Nuevo veterinario
+            </MudButton>
+        }
+    </Actions>
+</PageHeader>
 
-    <MudPaper Elevation="2" Class="pa-4 mb-4">
-        <MudGrid>
-            <MudItem xs="12" sm="8">
-                <MudTextField @bind-Value="searchText" Placeholder="Buscar veterinarios..." Adornment="Adornment.Start"
-                    AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Debounce="300" />
-            </MudItem>
-        </MudGrid>
-    </MudPaper>
+<div class="surface-card card-pad mb-4">
+    <div class="d-flex flex-wrap align-center" style="gap:12px;">
+        <MudTextField @bind-Value="searchText"
+                      @bind-Value:after="ApplyFilter"
+                      Placeholder="Buscar por nombre o especialidad…"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                      Immediate="true"
+                      DebounceInterval="250"
+                      Class="flex-grow-1"
+                      Margin="Margin.Dense"
+                      Variant="Variant.Outlined" />
+        <span class="pill soft-violet">@filteredVeterinarios.Count especialistas</span>
+    </div>
+</div>
 
 @if (isLoading)
 {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else if (!filteredVeterinarios.Any())
+{
+    <div class="surface-card">
+        <EmptyState Icon="@Icons.Material.Rounded.Groups" Tone="violet"
+                    Title="Sin resultados" Text="No hay veterinarios que coincidan con la búsqueda." />
+    </div>
+}
+else
+{
+    <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:16px;">
+        @foreach (var vet in filteredVeterinarios)
+        {
+            <article class="surface-card card-pad is-hoverable d-flex flex-column" style="gap:16px;">
+                <div class="d-flex align-center" style="gap:14px;">
+                    <MudAvatar Size="Size.Large" Class="avatar-ring"
+                               Style="background: linear-gradient(145deg, #8b5cf6, #22d3ee); color:#fff; font-size:1rem;">
+                        @Iniciales(vet.VeterinarioNombre)
+                    </MudAvatar>
+                    <div class="flex-grow-1">
+                        <div style="font-weight:600; font-size:.95rem;">Dr. @vet.VeterinarioNombre</div>
+                        <div class="muted" style="font-size:.78rem;">@vet.Especialidad</div>
+                    </div>
+                    <span class="status @(vet.Activo ? "status-confirmada" : "status-cancelada")">
+                        @(vet.Activo ? "Activo" : "Inactivo")
+                    </span>
+                </div>
+
+                <div class="d-flex align-center" style="gap:8px; flex-wrap:wrap;">
+                    @if (!string.IsNullOrWhiteSpace(vet.Especialidad))
+                    {
+                        <span class="pill">@vet.Especialidad</span>
+                    }
+                    <span class="pill">ID #@vet.Id</span>
+                </div>
+
+                <div class="d-flex align-center mt-auto" style="gap:8px;">
+                    @if (user?.Rol == "Cliente")
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" FullWidth="true"
+                                   StartIcon="@Icons.Material.Rounded.Message" OnClick="@(() => MessagePage(vet))">
+                            Enviar mensaje
+                        </MudButton>
+                    }
+                    else if (user?.Rol == "Administrador")
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Rounded.Edit" OnClick="@(() => EditarVeterinario(vet))">
+                            Editar
+                        </MudButton>
+                        <MudIconButton Icon="@Icons.Material.Rounded.Key" Size="Size.Small"
+                                       OnClick="@(() => AbrirResetPassword(vet))" />
+                        <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small"
+                                       OnClick="@(() => ConfirmarEliminar(vet))" />
+                    }
+                </div>
+            </article>
+        }
+    </div>
 }
 
-    <MudPaper Elevation="2" Class="pa-2">
-        <MudDataGrid T="VeterinariaDtos" Items="@filteredVeterinarios" Sortable="true" Hover="true" Striped="true"
-            RowsPerPage="10">
-            <Columns>
-                <PropertyColumn Property="x => x.Id" Title="ID" />
-                <PropertyColumn Property="x => x.VeterinarioNombre" Title="Nombre" />
-                <PropertyColumn Property="x => x.Especialidad" Title="Especialidad" />
-                <TemplateColumn Title="Acciones" Sortable="false">
-                    <CellTemplate>
-                        <MudStack Row="true" Spacing="1">
-@if (user.Rol != "Cliente")
-{
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small"
-                                    OnClick="@(() => EditarVeterinario(context.Item))" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                    OnClick="@(() => ConfirmarEliminar(context.Item))" />
-}
-@if (user.Rol == "Cliente")
-{
-     <MudIconButton Icon="@Icons.Material.Filled.Message" Color="Color.Primary" Size="Size.Small"
-                                    OnClick="@(() => MessagePage(context.Item))" />
-}
-</MudStack>
-</CellTemplate>
-</TemplateColumn>
-</Columns>
-            <NoRecordsContent>
-                <MudText>No se encontraron veterinarios</MudText>
-            </NoRecordsContent>
-            <LoadingContent>
-                <MudText>Cargando...</MudText>
-            </LoadingContent>
-</MudDataGrid>
-</MudPaper>
-</MudContainer>
+<MudDialog @bind-IsOpen="showDeleteDialog" MaxWidth="MaxWidth.Small" FullWidth="true">
+    <DialogContent>
+        <div class="d-flex align-center mb-4" style="gap:12px;">
+            <span class="icon-tile tone-rose"><MudIcon Icon="@Icons.Material.Rounded.Delete" /></span>
+            <div>
+                <h3 class="card-title">Eliminar veterinario</h3>
+                <p class="card-sub">Esta acción no se puede deshacer.</p>
+            </div>
+        </div>
+        <MudText>¿Seguro que quieres eliminar a <strong>@veterinarioAEliminar?.VeterinarioNombre</strong>?</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CancelDelete">Cancelar</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="EliminarVeterinario">Eliminar</MudButton>
+    </DialogActions>
+</MudDialog>
 
-    <MudDialog @bind-IsOpen="showDeleteDialog" MaxWidth="MaxWidth.Small" FullWidth="true">
-        <DialogContent>
-            <MudText>¿Estás seguro de eliminar al veterinario <strong>@veterinarioAEliminar?.VeterinarioNombre</strong>?
-            </MudText>
-            <MudText Color="Color.Error" Class="mt-2">Esta acción no se puede deshacer.</MudText>
-        </DialogContent>
-        <DialogActions>
-            <MudButton OnClick="CancelDelete">Cancelar</MudButton>
-            <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="EliminarVeterinario">Eliminar</MudButton>
-        </DialogActions>
-    </MudDialog>
+<MudDialog @bind-IsOpen="showResetDialog" MaxWidth="MaxWidth.Small" FullWidth="true">
+    <DialogContent>
+        <div class="d-flex align-center mb-4" style="gap:12px;">
+            <span class="icon-tile tone-amber"><MudIcon Icon="@Icons.Material.Rounded.Key" /></span>
+            <div>
+                <h3 class="card-title">Restablecer contraseña</h3>
+                <p class="card-sub">Se generará una contraseña temporal para <strong>@veterinarioAResetear?.VeterinarioNombre</strong>.</p>
+            </div>
+        </div>
+
+        @if (string.IsNullOrEmpty(temporaryPassword))
+        {
+            <MudText>La contraseña actual dejará de funcionar de inmediato.</MudText>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Class="mb-3">
+                Compártela una sola vez; no se volverá a mostrar.
+            </MudAlert>
+            <MudTextField T="string" Value="@temporaryPassword" ReadOnly="true"
+                          Variant="Variant.Outlined" Adornment="Adornment.End"
+                          AdornmentIcon="@Icons.Material.Rounded.ContentCopy"
+                          OnAdornmentClick="CopiarPassword" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CerrarResetDialog">Cerrar</MudButton>
+        @if (string.IsNullOrEmpty(temporaryPassword))
+        {
+            <MudButton Color="Color.Warning" Variant="Variant.Filled"
+                       Disabled="@isResetting" OnClick="ResetearPassword">
+                Generar contraseña
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
 
 @code {
     private List<VeterinariaDtos> veterinarios = new();
@@ -79,6 +165,11 @@
     private bool showDeleteDialog = false;
     private VeterinariaDtos? veterinarioAEliminar;
     private UserDto? user;
+
+    private bool showResetDialog;
+    private VeterinariaDtos? veterinarioAResetear;
+    private string? temporaryPassword;
+    private bool isResetting;
 
     protected override async Task OnInitializedAsync()
     {
@@ -110,25 +201,29 @@
         if (string.IsNullOrWhiteSpace(searchText))
         {
             filteredVeterinarios = veterinarios;
+            return;
         }
-        else
-        {
-            filteredVeterinarios = veterinarios.Where(v =>
+
+        filteredVeterinarios = veterinarios.Where(v =>
             (v.VeterinarioNombre?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            v.Especialidad.Contains(searchText, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
-        }
+            (v.Especialidad?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false)
+        ).ToList();
     }
 
-    private void NuevoVeterinario()
+    private static string Iniciales(string? nombre)
     {
-        Navigation.NavigateTo("/veterinarios/editar");
+        if (string.IsNullOrWhiteSpace(nombre))
+            return "DR";
+
+        var partes = nombre.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return partes.Length > 1
+            ? $"{partes[0][0]}{partes[1][0]}".ToUpperInvariant()
+            : nombre[..Math.Min(2, nombre.Length)].ToUpperInvariant();
     }
 
-    private void EditarVeterinario(VeterinariaDtos vet)
-    {
-        Navigation.NavigateTo($"/veterinarios/editar/{vet.Id}");
-    }
+    private void NuevoVeterinario() => Navigation.NavigateTo("/veterinarios/editar");
+
+    private void EditarVeterinario(VeterinariaDtos vet) => Navigation.NavigateTo($"/veterinarios/editar/{vet.Id}");
 
     private void ConfirmarEliminar(VeterinariaDtos vet)
     {
@@ -136,15 +231,69 @@
         showDeleteDialog = true;
     }
 
-    private void MessagePage(VeterinariaDtos vet)
-    {
-        Navigation.NavigateTo($"/enviar-mensaje/{vet.Id}");
-    }
+    private void MessagePage(VeterinariaDtos vet) => Navigation.NavigateTo($"/enviar-mensaje/{vet.Id}");
 
     private void CancelDelete()
     {
         showDeleteDialog = false;
         veterinarioAEliminar = null;
+    }
+
+    private void AbrirResetPassword(VeterinariaDtos vet)
+    {
+        veterinarioAResetear = vet;
+        temporaryPassword = null;
+        showResetDialog = true;
+    }
+
+    private void CerrarResetDialog()
+    {
+        showResetDialog = false;
+        veterinarioAResetear = null;
+        temporaryPassword = null;
+    }
+
+    private async Task ResetearPassword()
+    {
+        if (veterinarioAResetear == null) return;
+
+        isResetting = true;
+        try
+        {
+            var temp = await AuthService.ResetPasswordAsAdminAsync(veterinarioAResetear.UserId);
+            if (temp != null)
+            {
+                temporaryPassword = temp;
+                Snackbar.Add("Contraseña temporal generada", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("No se pudo restablecer la contraseña", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isResetting = false;
+        }
+    }
+
+    private async Task CopiarPassword()
+    {
+        if (string.IsNullOrEmpty(temporaryPassword)) return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", temporaryPassword);
+            Snackbar.Add("Contraseña copiada", Severity.Success);
+        }
+        catch
+        {
+            Snackbar.Add("No se pudo copiar; selecciónala manualmente", Severity.Warning);
+        }
     }
 
     private async Task EliminarVeterinario()

@@ -1,4 +1,5 @@
 @page "/perfil"
+@attribute [RequiresLogin]
 @inject IAuthServiceApi AuthService
 @inject IMascotaServiceApi MascotaService
 @inject IVeterinariaServiceApi VeterinarioService
@@ -6,133 +7,215 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Mi Perfil - Veterinaria</PageTitle>
+<PageTitle>Mi perfil — VetCare</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
-    @if (isLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
-    }
+<PageHeader Eyebrow="Cuenta" Title="Mi perfil"
+            Subtitle="Administra tus datos personales y la información de tu cuenta." />
 
-    @if (user != null)
-    {
-        <MudGrid>
-            <MudItem xs="12" md="4">
-                <MudPaper Elevation="2" Class="pa-6 text-center" Style="border-radius: 12px;">
-                    <MudAvatar Size="Size.Large" Color="Color.Primary" Class="mb-4">
-                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" />
-                    </MudAvatar>
-                    <MudText Typo="Typo.h5">@user.Nombre @user.Apellido</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">@user.Email</MudText>
-                    <MudChip T="string" Class="mt-2" Color="Color.Primary" Size="Size.Small">@user.Rol</MudChip>
-                </MudPaper>
-            </MudItem>
+@if (isLoading)
+{
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else if (user != null)
+{
+    <MudGrid Spacing="3">
+        <MudItem xs="12" lg="4">
+            <div class="surface-card" style="overflow:hidden;">
+                <div style="height:96px; background: linear-gradient(120deg, rgba(139,92,246,.55), rgba(34,211,238,.35));"></div>
+                <div class="card-pad" style="padding-top:0;">
+                    <div style="margin-top:-34px; margin-bottom:14px;">
+                        <MudAvatar Size="Size.Large" Class="avatar-ring"
+                                   Style="width:72px; height:72px; background: linear-gradient(145deg, #8b5cf6, #6366f1); color:#fff; font-size:1.3rem; border:3px solid var(--app-bg);">
+                            @Iniciales
+                        </MudAvatar>
+                    </div>
 
-            <MudItem xs="12" md="8">
-                <MudPaper Elevation="2" Class="pa-6" Style="border-radius: 12px;">
-                    <MudText Typo="Typo.h6" Class="mb-4">Información Personal</MudText>
+                    <h2 class="card-title" style="font-size:1.15rem;">@user.Nombre @user.Apellido</h2>
+                    <p class="muted" style="font-size:.84rem; margin:4px 0 12px;">@user.Email</p>
+                    <span class="pill soft-violet">@user.Rol</span>
 
-                    <MudForm @ref="form" @bind-IsValid="isValid">
-                        <MudGrid>
-                            <MudItem xs="12" sm="6">
-                                <MudTextField T="string" @bind-Value="editUser.Nombre"
-                                              Label="Nombre" Variant="Variant.Outlined"
-                                              Required="true" Class="mb-3" />
-                            </MudItem>
-                            <MudItem xs="12" sm="6">
-                                <MudTextField T="string" @bind-Value="editUser.Apellido"
-                                              Label="Apellido" Variant="Variant.Outlined" Class="mb-3" />
-                            </MudItem>
-                            <MudItem xs="12">
-                                <MudTextField T="string" @bind-Value="editUser.Email"
-                                              Label="Email" Variant="Variant.Outlined"
-                                              Disabled="true" Class="mb-3" />
-                            </MudItem>
-                            <MudItem xs="12" sm="6">
-                                <MudTextField T="string" @bind-Value="editUser.Telefono"
-                                              Label="Teléfono" Variant="Variant.Outlined" Class="mb-3" />
-                            </MudItem>
-                        </MudGrid>
+                    <div class="divider-soft"></div>
 
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                                   Disabled="@(!isValid || isSaving)"
-                                   OnClick="GuardarCambios" Class="mt-2">
-                            @if (isSaving)
-                            {
-                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                            }
-                            Guardar Cambios
-                        </MudButton>
-                    </MudForm>
-                </MudPaper>
+                    <div class="stack-sm">
+                        <div class="d-flex align-center" style="gap:10px;">
+                            <MudIcon Icon="@Icons.Material.Rounded.Badge" Size="Size.Small" Class="faint" />
+                            <span class="muted" style="font-size:.82rem;">ID de usuario #@user.Id</span>
+                        </div>
+                        <div class="d-flex align-center" style="gap:10px;">
+                            <MudIcon Icon="@Icons.Material.Rounded.Phone" Size="Size.Small" Class="faint" />
+                            <span class="muted" style="font-size:.82rem;">@(string.IsNullOrWhiteSpace(user.Telefono) ? "Sin teléfono registrado" : user.Telefono)</span>
+                        </div>
+                        <div class="d-flex align-center" style="gap:10px;">
+                            <MudIcon Icon="@Icons.Material.Rounded.AlternateEmail" Size="Size.Small" Class="faint" />
+                            <span class="muted" style="font-size:.82rem;">@user.Email</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </MudItem>
 
-                @if (user.Rol == "Cliente" && mascotas.Any())
-                {
-                    <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
-                        <MudText Typo="Typo.h6" Class="mb-3">Mis Mascotas</MudText>
-                        @foreach (var m in mascotas)
+        <MudItem xs="12" lg="8">
+            <div class="surface-card card-pad">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title">Información personal</h2>
+                        <p class="card-sub">Estos datos se usan para contactarte y en tus documentos clínicos.</p>
+                    </div>
+                </div>
+
+                <MudForm @ref="form" @bind-IsValid="isValid">
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="editUser.Nombre" Label="Nombre"
+                                          Variant="Variant.Outlined" Required="true" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="editUser.Apellido" Label="Apellido"
+                                          Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField T="string" @bind-Value="editUser.Email" Label="Email"
+                                          Variant="Variant.Outlined" Disabled="true" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="editUser.Telefono" Label="Teléfono"
+                                          Variant="Variant.Outlined" />
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="@(!isValid || isSaving)" OnClick="GuardarCambios" Class="mt-4">
+                        @if (isSaving)
                         {
-                            <MudItem Class="mb-2">
-                                <MudPaper Elevation="1" Class="pa-3 d-flex align-center">
-                                    <MudIcon Icon="@Icons.Material.Filled.Pets" Color="Color.Primary" Class="mr-3" />
-                                    <div>
-                                        <MudText Typo="Typo.body1">@m.Nombre</MudText>
-                                        <MudText Typo="Typo.body2" Color="Color.Secondary">@m.Raza - @m.Edad años</MudText>
-                                    </div>
-                                    <MudSpacer />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
-                                                   Color="Color.Primary"
-                                                   OnClick="@(() => Navigation.NavigateTo($"/mascotas/new/{m.Id}"))" />
-                                </MudPaper>
-                            </MudItem>
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
                         }
-                    </MudPaper>
-                }
+                        Guardar cambios
+                    </MudButton>
+                </MudForm>
+            </div>
 
-                @if (user.Rol == "Veterinario")
-                {
-                    <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
-                        <MudText Typo="Typo.h6" Class="mb-3">Especialidad</MudText>
-                        
-                            <MudSelect T="string" @bind-Value="veterinario.Especialidad"
-                                       Label="Especialidad" Variant="Variant.Outlined" Class="mb-3">
-                                <MudSelectItem T="string" Value="@("Medicina General")">Medicina General</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("Dermatología")">Dermatología</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("Cardiología")">Cardiología</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("Oftalmología")">Oftalmología</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("Odontología")">Odontología</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("Neurología")">Neurología</MudSelectItem>
-                            </MudSelect>
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                                       OnClick="GuardarEspecialidad" Size="Size.Small">
-                                Guardar Especialidad
-                            </MudButton>
-                    </MudPaper>
+            <div class="surface-card card-pad mt-4">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title">Seguridad</h2>
+                        <p class="card-sub">Cambia tu contraseña. Necesitas la contraseña actual.</p>
+                    </div>
+                </div>
 
-                    @if (consultas.Any())
+                <MudForm @ref="passwordForm" @bind-IsValid="isPasswordValid">
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="4">
+                            <MudTextField T="string" @bind-Value="passwordModel.CurrentPassword"
+                                          Label="Contraseña actual" Variant="Variant.Outlined"
+                                          InputType="InputType.Password" Required="true" />
+                        </MudItem>
+                        <MudItem xs="12" sm="4">
+                            <MudTextField T="string" @bind-Value="passwordModel.NewPassword"
+                                          Label="Nueva contraseña" Variant="Variant.Outlined"
+                                          InputType="InputType.Password" Required="true"
+                                          HelperText="Mínimo 8 caracteres" />
+                        </MudItem>
+                        <MudItem xs="12" sm="4">
+                            <MudTextField T="string" @bind-Value="confirmPassword"
+                                          Label="Confirmar nueva contraseña" Variant="Variant.Outlined"
+                                          InputType="InputType.Password" Required="true" />
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2"
+                               Disabled="@isChangingPassword" OnClick="CambiarPassword">
+                        @if (isChangingPassword)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        Actualizar contraseña
+                    </MudButton>
+                </MudForm>
+            </div>
+
+            @if (user.Rol == "Cliente" && mascotas.Any())
+            {
+                <div class="surface-card card-pad mt-4">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Mis mascotas</h2>
+                            <p class="card-sub">Pacientes vinculados a tu cuenta</p>
+                        </div>
+                        <a class="pill soft-violet" href="/mascotas">Ver todas</a>
+                    </div>
+
+                    @foreach (var m in mascotas)
                     {
-                        <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
-                            <MudText Typo="Typo.h6" Class="mb-3">Mis Consultas Recientes</MudText>
-                            @foreach (var c in consultas.Take(5))
-                            {
-                                <MudItem Class="mb-2">
-                                    <MudPaper Elevation="1" Class="pa-3 d-flex align-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.MedicalServices" Color="Color.Error" Class="mr-3" />
-                                        <div>
-                                            <MudText Typo="Typo.body1">@c.MascotaNombre</MudText>
-                                            <MudText Typo="Typo.body2" Color="Color.Secondary">@c.Fecha.ToString("dd/MM/yyyy") - @c.Motivo</MudText>
-                                        </div>
-                                    </MudPaper>
-                                </MudItem>
-                            }
-                        </MudPaper>
+                        <div class="list-row">
+                            <PetAvatar Nombre="@m.Nombre" Seed="@m.Id" />
+                            <div class="grow">
+                                <p class="title">@m.Nombre</p>
+                                <p class="meta">@m.Raza · @m.Edad años</p>
+                            </div>
+                            <MudIconButton Icon="@Icons.Material.Rounded.ChevronRight" Size="Size.Small"
+                                           OnClick="@(() => Navigation.NavigateTo($"/mascotas/new/{m.Id}"))" />
+                        </div>
                     }
+                </div>
+            }
+
+            @if (user.Rol == "Veterinario")
+            {
+                <div class="surface-card card-pad mt-4">
+                    <div class="card-head">
+                        <div>
+                            <h2 class="card-title">Especialidad</h2>
+                            <p class="card-sub">Aparece en tu perfil público del equipo</p>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-end" style="gap:12px;">
+                        <MudSelect T="string" @bind-Value="veterinario.Especialidad"
+                                   Label="Especialidad" Variant="Variant.Outlined" Class="flex-grow-1">
+                            <MudSelectItem T="string" Value="@("Medicina General")">Medicina General</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Cirugía")">Cirugía</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Dermatología")">Dermatología</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Cardiología")">Cardiología</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Oftalmología")">Oftalmología</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Odontología")">Odontología</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Neurología")">Neurología</MudSelectItem>
+                        </MudSelect>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="GuardarEspecialidad">
+                            Guardar
+                        </MudButton>
+                    </div>
+                </div>
+
+                @if (consultas.Any())
+                {
+                    <div class="surface-card card-pad mt-4">
+                        <div class="card-head">
+                            <div>
+                                <h2 class="card-title">Consultas recientes</h2>
+                                <p class="card-sub">Últimos registros clínicos</p>
+                            </div>
+                        </div>
+
+                        @foreach (var c in consultas.Take(5))
+                        {
+                            <div class="list-row">
+                                <span class="icon-tile tone-cyan" style="width:36px;height:36px;border-radius:11px;">
+                                    <MudIcon Icon="@Icons.Material.Rounded.MedicalServices" />
+                                </span>
+                                <div class="grow">
+                                    <p class="title">@c.MascotaNombre</p>
+                                    <p class="meta">@c.Fecha.ToString("dd/MM/yyyy") · @c.Motivo</p>
+                                </div>
+                            </div>
+                        }
+                    </div>
                 }
-            </MudItem>
-        </MudGrid>
-    }
-</MudContainer>
+            }
+        </MudItem>
+    </MudGrid>
+}
 
 @code {
     private UserDto? user;
@@ -144,6 +227,27 @@
     private bool isValid;
     private bool isLoading = true;
     private bool isSaving;
+
+    private ChangePasswordDto passwordModel = new();
+    private string confirmPassword = string.Empty;
+    private MudForm? passwordForm;
+    private bool isPasswordValid;
+    private bool isChangingPassword;
+
+    private string Iniciales
+    {
+        get
+        {
+            var nombre = user?.Nombre?.Trim();
+            if (string.IsNullOrEmpty(nombre))
+                return "VC";
+
+            var partes = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return partes.Length > 1
+                ? $"{partes[0][0]}{partes[1][0]}".ToUpperInvariant()
+                : nombre[..Math.Min(2, nombre.Length)].ToUpperInvariant();
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -210,7 +314,7 @@
             var success = await AuthService.UpdateUserAsync(editUser);
             if (success)
             {
-                user.Nombre = editUser.Nombre;
+                user!.Nombre = editUser.Nombre;
                 user.Apellido = editUser.Apellido;
                 user.Telefono = editUser.Telefono;
                 Snackbar.Add("Datos actualizados correctamente", Severity.Success);
@@ -230,6 +334,51 @@
         }
     }
 
+    private async Task CambiarPassword()
+    {
+        if (passwordForm != null)
+        {
+            await passwordForm.Validate();
+            if (!passwordForm.IsValid) return;
+        }
+
+        if (passwordModel.NewPassword != confirmPassword)
+        {
+            Snackbar.Add("La confirmación no coincide con la nueva contraseña", Severity.Warning);
+            return;
+        }
+
+        if (passwordModel.NewPassword.Length < 8)
+        {
+            Snackbar.Add("La nueva contraseña debe tener al menos 8 caracteres", Severity.Warning);
+            return;
+        }
+
+        isChangingPassword = true;
+        try
+        {
+            var ok = await AuthService.ChangePasswordAsync(passwordModel.CurrentPassword, passwordModel.NewPassword);
+            if (ok)
+            {
+                passwordModel = new();
+                confirmPassword = string.Empty;
+                Snackbar.Add("Contraseña actualizada correctamente", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("No se pudo cambiar la contraseña. Verifica la contraseña actual.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isChangingPassword = false;
+        }
+    }
+
     private async Task GuardarEspecialidad()
     {
         if (veterinario == null) return;
@@ -237,10 +386,8 @@
         try
         {
             var success = await VeterinarioService.UpdateAsync(veterinario.Id, veterinario);
-            if (success)
-                Snackbar.Add("Especialidad actualizada", Severity.Success);
-            else
-                Snackbar.Add("Error al actualizar especialidad", Severity.Error);
+            Snackbar.Add(success ? "Especialidad actualizada" : "Error al actualizar especialidad",
+                success ? Severity.Success : Severity.Error);
         }
         catch (Exception ex)
         {

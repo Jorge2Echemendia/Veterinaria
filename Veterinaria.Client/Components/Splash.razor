@@ -1,127 +1,79 @@
+<CascadingAuthenticationState>
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            @if (RequiereSesion(routeData))
+            {
+                <AuthorizeView>
+                    <Authorized>
+                        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+                        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+                    </Authorized>
+                    <NotAuthorized>
+                        <RedirectToLogin />
+                    </NotAuthorized>
+                    <Authorizing>
+                        <div class="surface-card card-pad" style="max-width:420px; margin:64px auto;">
+                            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                            <p class="card-sub mt-3">Comprobando tu sesión…</p>
+                        </div>
+                    </Authorizing>
+                </AuthorizeView>
+            }
+            else
+            {
+                <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+                <FocusOnNavigate RouteData="routeData" Selector="h1" />
+            }
+        </Found>
+        <NotFound>
+            <LayoutView Layout="typeof(Layout.MainLayout)">
+                <div class="surface-card card-pad" style="max-width:520px; margin:64px auto; text-align:center;">
+                    <h1 class="card-title">Página no encontrada</h1>
+                    <p class="card-sub">La ruta que buscas no existe o fue movida.</p>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/" Class="mt-4">
+                        Volver al inicio
+                    </MudButton>
+                </div>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>
+
 @if (_showSplash)
 {
     <div class="splash-overlay @(_isLeaving ? "splash-leave" : "")">
         <div class="splash-content">
             <div class="splash-logo">
-                <MudIcon Icon="@Icons.Material.Filled.Pets" Size="Size.Large" Color="Color.Primary" Style="font-size: 120px;" />
+                <MudIcon Icon="@Icons.Material.Rounded.Pets" />
             </div>
-            <h1 class="splash-title">Veterinaria</h1>
-            <p class="splash-subtitle">Cuidamos a tus mascotas como familia</p>
+            <h1 class="splash-title">VetCare</h1>
+            <p class="splash-subtitle">Preparando tu clínica…</p>
             <div class="splash-loader">
                 <div class="splash-loader-bar"></div>
             </div>
         </div>
     </div>
 }
-else
-{
-    <Router AppAssembly="typeof(Program).Assembly">
-        <Found Context="routeData">
-            <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
-            <FocusOnNavigate RouteData="routeData" Selector="h1" />
-        </Found>
-    </Router>
-}
-
-<style>
-    .splash-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 9999;
-        animation: splashFadeIn 0.5s ease-out;
-    }
-
-    .splash-leave {
-        animation: splashElevate 0.8s ease-in forwards;
-    }
-
-    .splash-content {
-        text-align: center;
-        animation: splashScaleIn 0.8s ease-out;
-    }
-
-    .splash-logo {
-        margin-bottom: 20px;
-        animation: splashPulse 2s ease-in-out infinite;
-    }
-
-    .splash-title {
-        color: #7e6fff;
-        font-size: 48px;
-        font-weight: 700;
-        margin: 0 0 8px 0;
-        font-family: 'Segoe UI', Roboto, sans-serif;
-    }
-
-    .splash-subtitle {
-        color: #b2b0bf;
-        font-size: 18px;
-        margin: 0 0 30px 0;
-        font-family: 'Segoe UI', Roboto, sans-serif;
-    }
-
-    .splash-loader {
-        width: 200px;
-        height: 4px;
-        background: #33323e;
-        border-radius: 2px;
-        margin: 0 auto;
-        overflow: hidden;
-    }
-
-    .splash-loader-bar {
-        height: 100%;
-        width: 0%;
-        background: linear-gradient(90deg, #7e6fff, #4a86ff);
-        border-radius: 2px;
-        animation: splashLoad 5s ease-in-out;
-    }
-
-    @@keyframes splashFadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
-
-    @@keyframes splashScaleIn {
-        from { transform: scale(0.8); opacity: 0; }
-        to { transform: scale(1); opacity: 1; }
-    }
-
-    @@keyframes splashPulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.05); }
-    }
-
-    @@keyframes splashElevate {
-        0% { transform: translateY(0); opacity: 1; }
-        100% { transform: translateY(-100vh); opacity: 0; }
-    }
-
-    @@keyframes splashLoad {
-        0% { width: 0%; }
-        70% { width: 70%; }
-        95% { width: 95%; }
-        100% { width: 100%; }
-    }
-</style>
 
 @code {
     private bool _showSplash = true;
-    private bool _isLeaving = false;
+    private bool _isLeaving;
 
-    protected override async Task OnInitializedAsync()
+    private static bool RequiereSesion(RouteData routeData) =>
+        routeData.PageType
+            .GetCustomAttributes(typeof(RequiresLoginAttribute), inherit: true)
+            .Length > 0;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await Task.Delay(5000);
+        if (!firstRender)
+            return;
+
+        await Task.Delay(1400);
         _isLeaving = true;
         StateHasChanged();
-        await Task.Delay(800);
+
+        await Task.Delay(450);
         _showSplash = false;
         StateHasChanged();
     }

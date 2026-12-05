@@ -1,0 +1,35 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JSRuntime
+
+<MudThemeProvider Theme="@VetTheme.Theme" IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<div class="auth-page @(_isDarkMode ? "theme-dark" : "theme-light")">
+    @Body
+</div>
+
+@code {
+    private bool _isDarkMode = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            var saved = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", "vetcare-theme");
+            if (!string.IsNullOrEmpty(saved))
+            {
+                _isDarkMode = saved != "light";
+                StateHasChanged();
+            }
+        }
+        catch
+        {
+            // El prerender no permite JS interop; se usa el tema oscuro por defecto.
+        }
+    }
+}

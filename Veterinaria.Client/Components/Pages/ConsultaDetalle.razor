@@ -1,112 +1,177 @@
 @page "/consultas/{ConsultaId:int}"
+@attribute [RequiresLogin]
 @inject IConsultaServiceApi ConsultaService
 @inject IMedicamentoServiceApi MedicamentoService
 @inject IAuthServiceApi AuthService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<MudContainer>
-    <MudText Typo="Typo.h4" Class="mb-4">
-        <MudIcon Icon="@Icons.Material.Filled.MedicalInformation" Class="mr-2" />
-        Detalle de Consulta
-    </MudText>
+<PageTitle>Detalle de consulta — VetCare</PageTitle>
 
-    @if (consulta != null)
-    {
-        <MudCard Class="mb-4">
-            <MudCardContent>
-                <MudGrid>
-                    <MudItem xs="12" md="6">
-                        <MudText><strong>Mascota:</strong> @consulta.MascotaNombre</MudText>
-                        <MudText><strong>Veterinario:</strong> @consulta.VeterinarioNombre</MudText>
-                        <MudText><strong>Fecha:</strong> @consulta.Fecha.ToString("dd/MM/yyyy HH:mm")</MudText>
-                    </MudItem>
-                    <MudItem xs="12" md="6">
-                        <MudText><strong>Tipo:</strong> @consulta.TipoConsultaNombre</MudText>
-                        <MudText>
-                            <strong>Estado:</strong>
-                            <MudChip T="string" Size="Size.Small" Color="@GetColor(consulta.Estado)">@consulta.Estado</MudChip>
-                        </MudText>
-                        <MudText><strong>Precio:</strong> $@consulta.Precio.ToString("N2")</MudText>
-                    </MudItem>
-                    <MudItem xs="12"><MudDivider /></MudItem>
-                    <MudItem xs="12">
-                        <MudText><strong>Motivo:</strong></MudText>
-                        <MudText>@consulta.Motivo</MudText>
-                    </MudItem>
-                    @if (!string.IsNullOrEmpty(consulta.Diagnostico))
-                    {
-                        <MudItem xs="12">
-                            <MudText><strong>Diagnóstico:</strong></MudText>
-                            <MudText>@consulta.Diagnostico</MudText>
-                        </MudItem>
-                    }
-                    @if (!string.IsNullOrEmpty(consulta.Tratamiento))
-                    {
-                        <MudItem xs="12">
-                            <MudText><strong>Tratamiento:</strong></MudText>
-                            <MudText>@consulta.Tratamiento</MudText>
-                        </MudItem>
-                    }
-                    @if (!string.IsNullOrEmpty(consulta.Observaciones))
-                    {
-                        <MudItem xs="12">
-                            <MudText><strong>Observaciones:</strong></MudText>
-                            <MudText>@consulta.Observaciones</MudText>
-                        </MudItem>
-                    }
-                </MudGrid>
-            </MudCardContent>
-        </MudCard>
-
-        <MudText Typo="Typo.h5" Class="mb-2">Medicamentos Recetados</MudText>
-
-        @if (userRole == "Veterinario" || userRole == "Administrador")
+<PageHeader Eyebrow="Clínica" Title="Detalle de la consulta"
+            Subtitle="Información clínica y medicamentos recetados.">
+    <Actions>
+        <MudButton Variant="Variant.Text" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.ArrowBack" Href="/consultas">
+            Volver
+        </MudButton>
+        @if (consulta != null && userRole is "Veterinario" or "Administrador")
         {
-            <MudPaper Class="pa-4 mb-4">
-                <MudText Typo="Typo.h6" Class="mb-2">Agregar Medicamento</MudText>
-                <MudGrid>
-                    <MudItem xs="12" md="3"><MudTextField @bind-Value="nuevoMed.Nombre" Label="Nombre" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12" md="3"><MudTextField @bind-Value="nuevoMed.Dosis" Label="Dosis" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12" md="2"><MudTextField @bind-Value="nuevoMed.Frecuencia" Label="Frecuencia" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12" md="2"><MudTextField @bind-Value="nuevoMed.Duracion" Label="Duración" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12" md="2"><MudTextField @bind-Value="nuevoMed.Instrucciones" Label="Instr." Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12"><MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="AgregarMedicamento">Agregar</MudButton></MudItem>
-                </MudGrid>
-            </MudPaper>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.Edit"
+                       Href="@($"/consultas/editar/{consulta.Id}")">
+                Editar consulta
+            </MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (consulta != null)
+{
+    <div class="surface-card card-pad mb-4">
+        <div class="d-flex flex-wrap align-center" style="gap:14px;">
+            <PetAvatar Nombre="@consulta.MascotaNombre" Seed="@consulta.Id" />
+            <div class="flex-grow-1">
+                <h2 class="card-title" style="font-size:1.1rem;">@consulta.MascotaNombre</h2>
+                <p class="card-sub" style="margin:2px 0 0;">
+                    @consulta.Fecha.ToString("dddd, d 'de' MMMM 'de' yyyy · HH:mm")
+                </p>
+            </div>
+            <StatusChip Estado="@consulta.Estado" />
+            <span class="pill soft-cyan">@consulta.TipoConsultaNombre</span>
+        </div>
+
+        <div class="divider-soft"></div>
+
+        <div class="detail-grid">
+            <div class="detail-item">
+                <div class="label">Veterinario</div>
+                <div class="value">@consulta.VeterinarioNombre</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Precio</div>
+                <div class="value">$@consulta.Precio.ToString("N2")</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Tipo</div>
+                <div class="value">@consulta.TipoConsultaNombre</div>
+            </div>
+            <div class="detail-item">
+                <div class="label">Registro</div>
+                <div class="value">#@consulta.Id</div>
+            </div>
+        </div>
+
+        <div class="mt-6">
+            <p class="eyebrow">Motivo</p>
+            <div class="prose-block">@consulta.Motivo</div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(consulta.Diagnostico))
+        {
+            <div class="mt-4">
+                <p class="eyebrow">Diagnóstico</p>
+                <div class="prose-block">@consulta.Diagnostico</div>
+            </div>
         }
 
-        <MudTable Items="@medicamentos" Dense="true" Hover="true">
+        @if (!string.IsNullOrEmpty(consulta.Tratamiento))
+        {
+            <div class="mt-4">
+                <p class="eyebrow">Tratamiento</p>
+                <div class="prose-block">@consulta.Tratamiento</div>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(consulta.Observaciones))
+        {
+            <div class="mt-4">
+                <p class="eyebrow">Observaciones</p>
+                <div class="prose-block">@consulta.Observaciones</div>
+            </div>
+        }
+    </div>
+
+    <div class="surface-card card-pad mb-4">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Medicamentos recetados</h2>
+                <p class="card-sub">Tratamiento farmacológico indicado en esta consulta</p>
+            </div>
+            <span class="pill">@medicamentos.Count</span>
+        </div>
+
+        @if (userRole is "Veterinario" or "Administrador")
+        {
+            <div class="soft-note mb-4">
+                <MudIcon Icon="@Icons.Material.Rounded.Medication" />
+                <span>Añade los medicamentos indicados. Se guardan en el historial del paciente.</span>
+            </div>
+
+            <MudGrid Spacing="2" Class="mb-4">
+                <MudItem xs="12" md="3"><MudTextField @bind-Value="nuevoMed.Nombre" Label="Nombre" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12" md="3"><MudTextField @bind-Value="nuevoMed.Dosis" Label="Dosis" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6" md="2"><MudTextField @bind-Value="nuevoMed.Frecuencia" Label="Frecuencia" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6" md="2"><MudTextField @bind-Value="nuevoMed.Duracion" Label="Duración" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12" md="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                               StartIcon="@Icons.Material.Rounded.Add" OnClick="AgregarMedicamento">
+                        Añadir
+                    </MudButton>
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="nuevoMed.Instrucciones" Label="Instrucciones adicionales"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+            </MudGrid>
+        }
+
+        <MudTable Items="@medicamentos" Hover="true" Elevation="0" Class="bg-transparent" Breakpoint="Breakpoint.Sm">
             <HeaderContent>
                 <MudTh>Medicamento</MudTh>
                 <MudTh>Dosis</MudTh>
                 <MudTh>Frecuencia</MudTh>
                 <MudTh>Duración</MudTh>
                 <MudTh>Instrucciones</MudTh>
-                @if (userRole == "Veterinario" || userRole == "Administrador")
+                @if (userRole is "Veterinario" or "Administrador")
                 {
-                    <MudTh>Acciones</MudTh>
+                    <MudTh></MudTh>
                 }
             </HeaderContent>
             <RowTemplate>
-                <MudTd>@context.Nombre</MudTd>
-                <MudTd>@context.Dosis</MudTd>
-                <MudTd>@context.Frecuencia</MudTd>
-                <MudTd>@context.Duracion</MudTd>
-                <MudTd>@context.Instrucciones</MudTd>
-                @if (userRole == "Veterinario" || userRole == "Administrador")
+                <MudTd DataLabel="Medicamento"><span class="text-strong" style="font-weight:600;">@context.Nombre</span></MudTd>
+                <MudTd DataLabel="Dosis"><span class="muted">@context.Dosis</span></MudTd>
+                <MudTd DataLabel="Frecuencia"><span class="muted">@context.Frecuencia</span></MudTd>
+                <MudTd DataLabel="Duración"><span class="muted">@context.Duracion</span></MudTd>
+                <MudTd DataLabel="Instrucciones"><span class="muted">@context.Instrucciones</span></MudTd>
+                @if (userRole is "Veterinario" or "Administrador")
                 {
-                    <MudTd><MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => EliminarMed(context.Id))" /></MudTd>
+                    <MudTd DataLabel="Acciones">
+                        <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small"
+                                       OnClick="@(() => EliminarMed(context.Id))" title="Eliminar" />
+                    </MudTd>
                 }
             </RowTemplate>
-            <NoRecordsContent><MudText>No se recetaron medicamentos.</MudText></NoRecordsContent>
+            <NoRecordsContent>
+                <EmptyState Icon="@Icons.Material.Rounded.Medication" Tone="cyan"
+                            Title="Sin medicamentos"
+                            Text="Aún no se ha recetado ningún medicamento en esta consulta." />
+            </NoRecordsContent>
         </MudTable>
-    }
-    else
-    {
-        <MudAlert Severity="Severity.Warning">Consulta no encontrada.</MudAlert>
-    }
-</MudContainer>
+    </div>
+}
+else
+{
+    <div class="surface-card">
+        <EmptyState Icon="@Icons.Material.Rounded.SearchOff" Tone="violet"
+                    Title="Consulta no encontrada"
+                    Text="Puede que el registro haya sido eliminado.">
+            <Actions>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/consultas">Volver a consultas</MudButton>
+            </Actions>
+        </EmptyState>
+    </div>
+}
 
 @code {
     [Parameter] public int ConsultaId { get; set; }
@@ -146,12 +211,4 @@
         if (await MedicamentoService.DeleteAsync(id))
             medicamentos = await MedicamentoService.GetByConsultaIdAsync(ConsultaId);
     }
-
-    private Color GetColor(string estado) => estado switch
-    {
-        "Completada" => Color.Success,
-        "En_Curso" => Color.Warning,
-        "Cancelada" => Color.Error,
-        _ => Color.Default
-    };
 }

@@ -10,12 +10,11 @@
   <ItemGroup>
     <PackageReference Include="Blazor.Storage" Version="5.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.9" />
-    <PackageReference Include="MudBlazor" Version="8.*" />
+    <PackageReference Include="MudBlazor" Version="9.8.0" />
   </ItemGroup>
 
 
   <ItemGroup>
-    <ProjectReference Include="..\Veterinaria.Shared\Veterinaria.Shared.csproj" />
     <ProjectReference Include="..\Veterinaria.Application\Veterinaria.Application.csproj" />
   </ItemGroup>
 

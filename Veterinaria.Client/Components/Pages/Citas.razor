@@ -1,67 +1,132 @@
 @page "/citas"
+@attribute [RequiresLogin]
 @inject ICitaServiceApi CitaService
 @inject IAuthServiceApi AuthService
 @inject NavigationManager Navigation
+@inject ISnackbar Snackbar
 
-<MudContainer>
-    <MudText Typo="Typo.h4" Class="mb-4">
-        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Class="mr-2" />
-        Gestión de Citas
-    </MudText>
+<PageTitle>Citas — VetCare</PageTitle>
 
-    @if (userRole == "Cliente")
+<PageHeader Eyebrow="Agenda" Title="Citas"
+            Subtitle="@(userRole == "Cliente" ? "Solicita y sigue el estado de tus citas." : "Revisa y gestiona las solicitudes de tus pacientes.")">
+    <Actions>
+        @if (userRole == "Cliente")
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Rounded.Add"
+                       OnClick="@(() => Navigation.NavigateTo("/citas/nueva"))">
+                Solicitar cita
+            </MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+<div class="d-flex flex-wrap align-center mb-4" style="gap:8px;">
+    @foreach (var f in Filtros)
     {
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() =>Navigation.NavigateTo("/citas/nueva"))" Class="mb-4">
-            Solicitar Cita
-        </MudButton>
+        <button class="pill-btn @(filtro == f ? "is-active" : "")" @onclick="@(() => SetFiltro(f))">
+            @f
+            <span class="count">@Conteo(f)</span>
+        </button>
     }
+</div>
 
-    @if (isLoading)
-    {
-        <MudProgressLinear Indeterminate="true" />
-    }
-
-    <MudTable Items="@citas" Dense="true" Hover="true" Class="mt-2">
-        <HeaderContent>
-            <MudTh>Mascota</MudTh>
-            <MudTh>Veterinario</MudTh>
-            <MudTh>Fecha</MudTh>
-            <MudTh>Horario</MudTh>
-            <MudTh>Estado</MudTh>
-            <MudTh>Acciones</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd>@context.MascotaNombre</MudTd>
-            <MudTd>@context.VeterinarioNombre</MudTd>
-            <MudTd>@context.FechaSolicitada.ToString("dd/MM/yyyy")</MudTd>
-            <MudTd>@context.HoraInicio.ToString(@"hh\:mm") - @context.HoraFin.ToString(@"hh\:mm")</MudTd>
-            <MudTd>
-                <MudChip T="string" Size="Size.Small" Color="@GetColor(context.Estado)">
-                    @context.Estado
-                </MudChip>
-            </MudTd>
-            <MudTd>
-                @if (userRole == "Cliente" && context.Estado == "Pendiente")
+@if (isLoading)
+{
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else if (!citas.Any())
+{
+    <div class="surface-card">
+        <EmptyState Icon="@Icons.Material.Rounded.EventBusy" Tone="violet"
+                    Title="No hay citas registradas"
+                    Text="@(userRole == "Cliente" ? "Solicita tu primera cita y aparecerá aquí." : "Cuando un cliente solicite una cita la verás en esta lista.")">
+            <Actions>
+                @if (userRole == "Cliente")
                 {
-                    <MudIconButton Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small" OnClick="@(() => Cancelar(context.Id))" Title="Cancelar" />
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/citas/nueva">Solicitar cita</MudButton>
                 }
-                @if (userRole == "Veterinario" && context.Estado == "Pendiente")
-                {
-                    <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" OnClick="@(() => Confirmar(context.Id))" Title="Confirmar" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small" OnClick="@(() => Rechazar(context.Id))" Title="Rechazar" />
-                }
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText>No hay citas registradas</MudText>
-        </NoRecordsContent>
-    </MudTable>
-</MudContainer>
+            </Actions>
+        </EmptyState>
+    </div>
+}
+else
+{
+    <div class="surface-card" style="padding: 4px 8px 8px;">
+        <MudTable Items="@CitasFiltradas" Hover="true" Elevation="0" Class="bg-transparent" Breakpoint="Breakpoint.Md">
+            <HeaderContent>
+                <MudTh>Mascota</MudTh>
+                <MudTh>Veterinario</MudTh>
+                <MudTh>Fecha</MudTh>
+                <MudTh>Horario</MudTh>
+                <MudTh>Estado</MudTh>
+                <MudTh>Acciones</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <div class="d-flex align-center" style="gap:12px;">
+                        <PetAvatar Nombre="@context.MascotaNombre" Seed="@context.Id" />
+                        <div>
+                            <div class="text-strong" style="font-weight:600;">@context.MascotaNombre</div>
+                            <div class="faint" style="font-size:.74rem;">@context.Motivo</div>
+                        </div>
+                    </div>
+                </MudTd>
+                <MudTd><span class="muted">@context.VeterinarioNombre</span></MudTd>
+                <MudTd>
+                    <div class="date-block" style="width:auto; height:auto; padding:6px 10px; flex-direction:row; gap:6px;">
+                        <span style="font-size:.84rem; font-weight:600;">@context.FechaSolicitada.ToString("dd MMM", new System.Globalization.CultureInfo("es-ES"))</span>
+                    </div>
+                </MudTd>
+                <MudTd><span class="muted">@context.HoraInicio.ToString(@"hh\:mm") – @context.HoraFin.ToString(@"hh\:mm")</span></MudTd>
+                <MudTd><StatusChip Estado="@context.Estado" /></MudTd>
+                <MudTd>
+                    <MudStack Row="true" Spacing="1">
+                        @if (userRole == "Cliente" && context.Estado == "Pendiente")
+                        {
+                            <MudTooltip Text="Cancelar cita">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Close" Size="Size.Small"
+                                               OnClick="@(() => Cancelar(context.Id))" />
+                            </MudTooltip>
+                        }
+                        @if (userRole == "Veterinario" && context.Estado == "Pendiente")
+                        {
+                            <MudTooltip Text="Confirmar">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Check" Size="Size.Small"
+                                               OnClick="@(() => Confirmar(context.Id))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Rechazar">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Close" Size="Size.Small"
+                                               OnClick="@(() => Rechazar(context.Id))" />
+                            </MudTooltip>
+                        }
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <EmptyState Icon="@Icons.Material.Rounded.FilterAltOff" Tone="violet"
+                            Title="Sin coincidencias" Text="No hay citas con este estado." />
+            </NoRecordsContent>
+        </MudTable>
+    </div>
+}
 
 @code {
     private List<CitaDto> citas = new();
     private string? userRole;
     private bool isLoading = true;
+    private string filtro = "Todas";
+
+    private static readonly string[] Filtros = { "Todas", "Pendiente", "Confirmada", "Rechazada", "Cancelada" };
+
+    private IEnumerable<CitaDto> CitasFiltradas =>
+        filtro == "Todas" ? citas : citas.Where(c => c.Estado == filtro);
+
+    private int Conteo(string f) => f == "Todas" ? citas.Count : citas.Count(c => c.Estado == f);
+
+    private void SetFiltro(string f) => filtro = f;
 
     protected override async Task OnInitializedAsync()
     {
@@ -79,33 +144,34 @@
                 ? await CitaService.GetMisCitasAsync()
                 : await CitaService.GetCitasVeterinarioAsync();
         }
-        finally { isLoading = false; }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar citas: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
     private async Task Confirmar(int id)
     {
         await CitaService.ConfirmarAsync(id);
+        Snackbar.Add("Cita confirmada", Severity.Success);
         await CargarCitas();
     }
 
     private async Task Rechazar(int id)
     {
         await CitaService.RechazarAsync(id);
+        Snackbar.Add("Cita rechazada", Severity.Warning);
         await CargarCitas();
     }
 
     private async Task Cancelar(int id)
     {
         await CitaService.CancelarAsync(id);
+        Snackbar.Add("Cita cancelada", Severity.Normal);
         await CargarCitas();
     }
-
-    private Color GetColor(string estado) => estado switch
-    {
-        "Pendiente" => Color.Warning,
-        "Confirmada" => Color.Success,
-        "Rechazada" => Color.Error,
-        "Cancelada" => Color.Default,
-        _ => Color.Default
-    };
 }

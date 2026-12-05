@@ -1,100 +1,103 @@
 @page "/mensajes"
+@attribute [RequiresLogin]
 @using Veterinaria.Application.DTOs.Mensaje
 @inject IMensajeServiceApi MensajeService
 @inject IAuthServiceApi AuthService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
-<PageTitle>Mensajes - Veterinaria</PageTitle>
+<PageTitle>Mensajes — VetCare</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-4">
-    <MudText Typo="Typo.h4" Class="mb-4">
-        <MudIcon Icon="@Icons.Material.Filled.Mail" Class="mr-2" />
-        @if (userRole == "Veterinario")
+<PageHeader Eyebrow="Comunicación"
+            Title="@(userRole == "Veterinario" ? "Bandeja de entrada" : "Mis mensajes")"
+            Subtitle="Conversaciones entre clientes y el equipo veterinario." />
+
+@if (isLoading)
+{
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else if (!mensajes.Any())
+{
+    <div class="surface-card">
+        <EmptyState Icon="@Icons.Material.Rounded.MailOutline" Tone="violet"
+                    Title="No hay mensajes"
+                    Text="Cuando envíes o recibas una consulta aparecerá aquí." />
+    </div>
+}
+else
+{
+    <div class="stack">
+        @foreach (var msg in mensajes)
         {
-            <span>Bandeja de Entrada</span>
-        }
-        else
-        {
-            <span>Mis Mensajes</span>
-        }
-    </MudText>
+            <article class="surface-card card-pad">
+                <div class="d-flex flex-wrap align-center mb-3" style="gap:10px;">
+                    <span class="icon-tile tone-violet"><MudIcon Icon="@Icons.Material.Rounded.Mail" /></span>
+                    <div class="flex-grow-1">
+                        <div style="font-weight:600; font-size:.92rem;">
+                            @(userRole == "Veterinario" ? msg.RemitenteNombre : "Tú")
+                        </div>
+                        <div class="faint" style="font-size:.74rem;">@msg.FechaEnvio.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(msg.TipoConsulta))
+                    {
+                        <span class="pill">@msg.TipoConsulta</span>
+                    }
+                    <span class="status @(msg.Respondido ? "status-confirmada" : "status-pendiente")">
+                        @(msg.Respondido ? "Respondido" : "Pendiente")
+                    </span>
+                </div>
 
-    @if (isLoading)
-    {
-        <MudProgressCircular Indeterminate="true" Class="mx-auto" />
-    }
-    else if (!mensajes.Any())
-    {
-        <MudPaper Elevation="1" Class="pa-8 text-center">
-            <MudIcon Icon="@Icons.Material.Filled.MailOutline" Size="Size.Large" />
-            <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mt-4">
-                No hay mensajes
-            </MudText>
-        </MudPaper>
-    }
-    else
-    {
-        <MudPaper Elevation="1">
-            @foreach (var msg in mensajes)
-            {
-                <MudExpansionPanel Class="pa-2" Style="border-bottom: 1px solid #e0e0e0;">
-                    <TitleContent>
-                        <MudText Typo="Typo.body1" Class="d-flex align-center">
-                            <MudChip T="string" Size="Size.Small" Color="@(msg.Respondido ? Color.Success : Color.Warning)" Class="mr-2">
-                                @(msg.Respondido ? "Respondido" : "Pendiente")
-                            </MudChip>
-                            <strong>@(userRole == "Veterinario" ? msg.RemitenteNombre : "Tú")</strong>
-                            <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="ml-2">@msg.TipoConsulta</MudChip>
-                            <MudSpacer />
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                @msg.FechaEnvio.ToString("dd/MM/yyyy HH:mm")
-                            </MudText>
-                        </MudText>
-                    </TitleContent>
-                    <ChildContent>
-                        <MudText Typo="Typo.body2" Class="mt-2 mb-2 pa-4 mud-theme-primary" Style="border-radius: 8px;">
-                            @msg.MensajeTexto
-                        </MudText>
+                <div class="msg-bubble">
+                    @msg.MensajeTexto
+                </div>
 
-                        @if (msg.Respondido)
-                        {
-                            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-1">
-                                <MudIcon Icon="@Icons.Material.Filled.Reply" Size="Size.Small" Class="mr-1" />
+                @if (msg.Respondido)
+                {
+                    <div class="msg-reply">
+                        <div class="d-flex align-center" style="gap:6px;">
+                            <MudIcon Icon="@Icons.Material.Rounded.Reply" Size="Size.Small" />
+                            <span style="font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.1em;">
                                 Respuesta del @(userRole == "Cliente" ? "veterinario" : "cliente")
-                            </MudText>
-                            <MudPaper Elevation="0" Class="pa-4" Style="background-color: var(--mud-palette-success-hover); border-radius: 8px;">
-                                <MudText Typo="Typo.body2">@msg.Respuesta</MudText>
-                                @if (msg.FechaRespuesta.HasValue)
-                                {
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
-                                        @msg.FechaRespuesta.Value.ToString("dd/MM/yyyy HH:mm")
-                                    </MudText>
-                                }
-                            </MudPaper>
-                        }
-
-                        @if (userRole == "Veterinario" && !msg.Respondido && msg.DestinatarioId == userId)
+                            </span>
+                        </div>
+                        <p style="margin:8px 0 0; font-size:.86rem; line-height:1.6;">@msg.Respuesta</p>
+                        @if (msg.FechaRespuesta.HasValue)
                         {
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                      StartIcon="@Icons.Material.Filled.Reply" Class="mt-2"
-                                      OnClick="@(() => AbrirResponder(msg))">
-                                Responder
-                            </MudButton>
+                            <div class="faint mt-2" style="font-size:.72rem;">
+                                @msg.FechaRespuesta.Value.ToString("dd/MM/yyyy HH:mm")
+                            </div>
                         }
-                    </ChildContent>
-                </MudExpansionPanel>
-            }
-        </MudPaper>
-    }
-</MudContainer>
+                    </div>
+                }
+
+                @if (userRole == "Veterinario" && !msg.Respondido && msg.DestinatarioId == userId)
+                {
+                    <div class="mt-4">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Rounded.Reply" OnClick="@(() => AbrirResponder(msg))">
+                            Responder
+                        </MudButton>
+                    </div>
+                }
+            </article>
+        }
+    </div>
+}
 
 <MudDialog @bind-Visible="_dialogVisible">
     <DialogContent>
-        <MudText Typo="Typo.h6" Class="mb-4">Responder a @_mensajeSeleccionado?.RemitenteNombre</MudText>
-        <MudPaper Elevation="0" Class="pa-3 mb-4 mud-theme-primary" Style="border-radius: 8px;">
-            <MudText Typo="Typo.body2">@_mensajeSeleccionado?.MensajeTexto</MudText>
-        </MudPaper>
+        <div class="d-flex align-center mb-4" style="gap:12px;">
+            <span class="icon-tile tone-violet"><MudIcon Icon="@Icons.Material.Rounded.Reply" /></span>
+            <div>
+                <h3 class="card-title">Responder a @_mensajeSeleccionado?.RemitenteNombre</h3>
+                <p class="card-sub">Tu respuesta quedará visible para el cliente.</p>
+            </div>
+        </div>
+
+        <div class="msg-bubble mb-4">@_mensajeSeleccionado?.MensajeTexto</div>
+
         <MudTextField T="string" @bind-Value="_respuestaTexto"
                       Label="Tu respuesta"
                       Variant="Variant.Outlined"
@@ -105,9 +108,31 @@
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="@(() => _dialogVisible = false)">Cancelar</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="string.IsNullOrWhiteSpace(_respuestaTexto)"
-                   OnClick="@ResponderMensaje">Enviar Respuesta</MudButton>
+                   OnClick="@ResponderMensaje">Enviar respuesta</MudButton>
     </DialogActions>
 </MudDialog>
+
+<style>
+    .msg-bubble {
+        border-radius: 14px;
+        border: 1px solid var(--app-border);
+        background: var(--app-code);
+        padding: 14px 16px;
+        font-size: .87rem;
+        line-height: 1.65;
+        color: var(--app-text);
+        white-space: pre-wrap;
+    }
+
+    .msg-reply {
+        margin-top: 14px;
+        border-radius: 14px;
+        border: 1px solid rgba(52, 211, 153, .28);
+        background: rgba(52, 211, 153, .08);
+        padding: 14px 16px;
+        color: var(--app-text);
+    }
+</style>
 
 @code {
     private List<MensajeDto> mensajes = new();

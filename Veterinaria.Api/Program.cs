@@ -15,6 +15,7 @@ using Veterinaria.Domain.Interface;
 using Veterinaria.Infrastructure.Security;
 using Veterinaria.Application.Interfaces;
 using Veterinaria.API.Hubs;
+using Veterinaria.API.Security;
 using Veterinaria.API.Services;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -22,7 +23,23 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 var builder = WebApplication.CreateBuilder(args);
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
-var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]!);
+var jwtKey = jwtSettings["Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Falta Jwt:Key o tiene menos de 32 caracteres. En desarrollo ejecuta: " +
+        "dotnet user-secrets set \"Jwt:Key\" \"<clave-de-al-menos-32-caracteres>\" --project Veterinaria.Api");
+}
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Falta ConnectionStrings:DefaultConnection. En desarrollo ejecuta: " +
+        "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<cadena-de-conexion>\" --project Veterinaria.Api");
+}
+
+var key = Encoding.UTF8.GetBytes(jwtKey);
 
 // 1. Configuración de Logging
 builder.Logging.ClearProviders();
@@ -78,7 +95,7 @@ builder.Services.AddAuthentication(options =>
 
 // 3. Registro de DbContext con PostgreSQL
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
 
 // 4. Registro de Repositorios
 builder.Services.AddScoped<IMascotaInterface, MascotaRepository>();
@@ -115,6 +132,7 @@ builder.Services.AddAutoMapper(typeof(MappingProfile));
 
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<CurrentUserAccess>();
 
 builder.Services.AddSignalR();
 

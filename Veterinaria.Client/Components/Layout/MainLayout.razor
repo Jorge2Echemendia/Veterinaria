@@ -1,116 +1,196 @@
-﻿@using Veterinaria.Client.Service
-@using Microsoft.JSInterop;
+@using Veterinaria.Client.Service
+@using Microsoft.JSInterop
+@using Veterinaria.Application.DTOs.Auth
 @inject IJSRuntime JSRuntime
+@inject IAuthServiceApi AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
 @inherits LayoutComponentBase
 
-
-<MudThemeProvider Theme="@_theme" IsDarkMode="_isDarkMode" />
+<MudThemeProvider Theme="@VetTheme.Theme" IsDarkMode="_isDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
-<MudLayout>
-    <MudAppBar Elevation="1">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
-            OnClick="@((e) => DrawerToggle())" />
-        <MudText Typo="Typo.h5" Class="ml-3">Veterinaria</MudText>
-        <MudSpacer />
-        <MudIconButton Icon="@(DarkLightModeButtonIcon)" Color="Color.Inherit" OnClick="@DarkModeToggle" />
-        <NotificationBell />
-        <MudIconButton Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" Edge="Edge.End" />
-    </MudAppBar>
-    <MudDrawer id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="2">
-        <NavMenu />
-    </MudDrawer>
-    <MudMainContent Class="pt-16 pa-4">
-        @Body
-    </MudMainContent>
-</MudLayout>
 
+<div class="app-shell @(_isDarkMode ? "theme-dark" : "theme-light")">
+    <MudLayout>
+        <MudAppBar Elevation="0" Class="app-appbar" Dense="false">
+            <MudIconButton Icon="@Icons.Material.Rounded.Menu" Color="Color.Inherit" Edge="Edge.Start"
+                           OnClick="DrawerToggle" aria-label="Alternar menú" />
+
+            @if (!_drawerOpen)
+            {
+                <a class="appbar-brand ml-2" href="/">
+                    <span class="brand-mark"><MudIcon Icon="@Icons.Material.Rounded.Pets" /></span>
+                    <span>
+                        <span class="brand-name">VetCare</span>
+                        <span class="brand-tag">Clinic OS</span>
+                    </span>
+                </a>
+            }
+
+            <MudSpacer />
+
+            <div class="d-none d-md-flex align-center mr-2" style="gap:8px;">
+                <span class="pill soft-emerald d-none d-lg-inline-flex">
+                    <span class="dot"></span> Sistema en línea
+                </span>
+            </div>
+
+            <MudTooltip Text="@(_isDarkMode ? "Modo claro" : "Modo oscuro")">
+                <MudIconButton Icon="@DarkLightModeButtonIcon" Color="Color.Inherit" OnClick="DarkModeToggle"
+                               aria-label="Cambiar tema" />
+            </MudTooltip>
+
+            <NotificationBell />
+
+            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ml-1">
+                <ActivatorContent>
+                    <div class="appbar-user" aria-label="Menú de usuario">
+                        <MudAvatar Size="Size.Small" Class="avatar-ring" Style="background: linear-gradient(145deg, #8b5cf6, #6366f1); color: #fff;">
+                            @Iniciales
+                        </MudAvatar>
+                        <div class="user-meta">
+                            <div class="user-name">@(_user?.Nombre ?? "Invitado")</div>
+                            <div class="user-role">@(_user?.Rol ?? "Sin sesión")</div>
+                        </div>
+                        <MudIcon Icon="@Icons.Material.Rounded.ExpandMore" Size="Size.Small" Class="faint" />
+                    </div>
+                </ActivatorContent>
+                <ChildContent>
+                    @if (_isAuthenticated)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Rounded.Person" OnClick="@(() => Navigation.NavigateTo("/perfil"))">
+                            Mi perfil
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Rounded.Dashboard" OnClick="@(() => Navigation.NavigateTo(_user?.Rol == "Veterinario" ? "/dashboard-vet" : "/dashboard"))">
+                            Dashboard
+                        </MudMenuItem>
+                        <MudDivider Class="my-1" />
+                        <MudMenuItem Icon="@Icons.Material.Rounded.Logout" OnClick="Logout">
+                            Cerrar sesión
+                        </MudMenuItem>
+                    }
+                    else
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Rounded.Login" OnClick="@(() => Navigation.NavigateTo("/login"))">
+                            Iniciar sesión
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Rounded.PersonAdd" OnClick="@(() => Navigation.NavigateTo("/register"))">
+                            Crear cuenta
+                        </MudMenuItem>
+                    }
+                </ChildContent>
+            </MudMenu>
+        </MudAppBar>
+
+        <MudDrawer id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0"
+                   Class="app-drawer" Breakpoint="Breakpoint.Md">
+            <NavMenu />
+        </MudDrawer>
+
+        <MudMainContent Class="app-main">
+            <div class="app-content">
+                @Body
+            </div>
+        </MudMainContent>
+    </MudLayout>
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    Ha ocurrido un error inesperado.
+    <a href="." class="reload">Recargar</a>
     <span class="dismiss">🗙</span>
 </div>
 
 @code {
     private bool _drawerOpen = true;
     private bool _isDarkMode = true;
-    private MudTheme? _theme = null;
+    private bool _isAuthenticated;
+    private UserDto? _user;
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
-
-        _theme = new()
-        {
-            PaletteLight = _lightPalette,
-            PaletteDark = _darkPalette,
-            LayoutProperties = new LayoutProperties()
-        };
+        AuthService.AuthenticationStateChanged += OnAuthStateChanged;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender)
+            return;
+
+        try
         {
-            var token = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "authToken");
-            if (!string.IsNullOrEmpty(token));
+            var saved = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", "vetcare-theme");
+            if (!string.IsNullOrEmpty(saved))
+            {
+                _isDarkMode = saved != "light";
+                StateHasChanged();
+            }
+        }
+        catch
+        {
+            // El prerender no permite JS interop; se ignora y se usa el tema por defecto.
+        }
+
+        await CargarUsuarioAsync();
+    }
+
+    private async Task CargarUsuarioAsync()
+    {
+        _isAuthenticated = await AuthService.IsAuthenticatedAsync();
+        if (_isAuthenticated)
+        {
+            _user = await AuthService.GetCurrentUserAsync();
+        }
+        StateHasChanged();
+    }
+
+    private async void OnAuthStateChanged(object? sender, EventArgs e)
+    {
+        await InvokeAsync(CargarUsuarioAsync);
+    }
+
+    private string Iniciales
+    {
+        get
+        {
+            var nombre = _user?.Nombre?.Trim();
+            if (string.IsNullOrEmpty(nombre))
+                return "VC";
+
+            var partes = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return partes.Length > 1
+                ? $"{partes[0][0]}{partes[1][0]}".ToUpperInvariant()
+                : nombre[..Math.Min(2, nombre.Length)].ToUpperInvariant();
         }
     }
 
-    private void DrawerToggle()
-    {
-        _drawerOpen = !_drawerOpen;
-    }
+    private void DrawerToggle() => _drawerOpen = !_drawerOpen;
 
-    private void DarkModeToggle()
+    private async Task DarkModeToggle()
     {
         _isDarkMode = !_isDarkMode;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("localStorage.setItem", "vetcare-theme", _isDarkMode ? "dark" : "light");
+        }
+        catch
+        {
+            // Sin JS disponible no se persiste la preferencia.
+        }
     }
 
-    private readonly PaletteLight _lightPalette = new()
+    private async Task Logout()
     {
-        Black = "#110e2d",
-        AppbarText = "#424242",
-        AppbarBackground = "rgba(255,255,255,0.8)",
-        DrawerBackground = "#ffffff",
-        GrayLight = "#e8e8e8",
-        GrayLighter = "#f9f9f9",
-    };
+        await AuthService.LogoutAsync();
+        _user = null;
+        _isAuthenticated = false;
+        Snackbar.Add("Sesión cerrada", Severity.Normal);
+        Navigation.NavigateTo("/");
+    }
 
-    private readonly PaletteDark _darkPalette = new()
-    {
-        Primary = "#7e6fff",
-        Surface = "#1e1e2d",
-        Background = "#1a1a27",
-        BackgroundGray = "#151521",
-        AppbarText = "#92929f",
-        AppbarBackground = "rgba(26,26,39,0.8)",
-        DrawerBackground = "#1a1a27",
-        ActionDefault = "#74718e",
-        ActionDisabled = "#9999994d",
-        ActionDisabledBackground = "#605f6d4d",
-        TextPrimary = "#b2b0bf",
-        TextSecondary = "#92929f",
-        TextDisabled = "#ffffff33",
-        DrawerIcon = "#92929f",
-        DrawerText = "#92929f",
-        GrayLight = "#2a2833",
-        GrayLighter = "#1e1e2d",
-        Info = "#4a86ff",
-        Success = "#3dcb6c",
-        Warning = "#ffb545",
-        Error = "#ff3f5f",
-        LinesDefault = "#33323e",
-        TableLines = "#33323e",
-        Divider = "#292838",
-        OverlayLight = "#1e1e2d80",
-    };
-
-    public string DarkLightModeButtonIcon => _isDarkMode switch
-    {
-        true => Icons.Material.Rounded.AutoMode,
-        false => Icons.Material.Outlined.DarkMode,
-    };
+    private string DarkLightModeButtonIcon => _isDarkMode
+        ? Icons.Material.Rounded.LightMode
+        : Icons.Material.Rounded.DarkMode;
 }

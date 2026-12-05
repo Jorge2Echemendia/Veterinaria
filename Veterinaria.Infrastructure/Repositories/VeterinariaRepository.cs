@@ -6,7 +6,6 @@ using Veterinaria.Infrastructure.Data;
 
 public class VeterinariaRepository : IVeterinarioInterface
 {
-
     private readonly ApplicationDbContext _context;
 
     public VeterinariaRepository(ApplicationDbContext context)
@@ -16,106 +15,51 @@ public class VeterinariaRepository : IVeterinarioInterface
 
     public async Task AddAsync(Veterinario veterinario)
     {
-        try
-        {
-            await _context.AddAsync(veterinario);
-            await _context.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error al crear veterinario:{ex.Message}");
-        }
+        await _context.AddAsync(veterinario);
+        await _context.SaveChangesAsync();
     }
 
     public async Task DeleteAsync(int id)
     {
-        try
+        var veterinario = await GetByIdAsync(id);
+        if (veterinario != null)
         {
-            var veterinaria = await GetByIdAsync(id);
-            if (veterinaria != null)
-            {
-                _context.Veterinarios.Remove(veterinaria);
-                await _context.SaveChangesAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error al eliminar veterinario:{ex.Message}");
+            _context.Veterinarios.Remove(veterinario);
+            await _context.SaveChangesAsync();
         }
     }
 
-    public async Task<bool> ExistsAsync(int id)
+    public Task<bool> ExistsAsync(int id)
     {
-        try
-        {
-            return await _context.Veterinarios.AnyAsync(c => c.Id == id);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error al eliminar consulta:{ex.Message}");
-            return false;
-        }
+        return _context.Veterinarios.AnyAsync(v => v.Id == id);
     }
 
     public async Task<IEnumerable<Veterinario>> GetAllAsync()
     {
-        try
-        {
-            return await _context.Veterinarios.Include(c => c.User)
-            .ToListAsync();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error para obtener a todos los veterinarios:{ex.Message}");
-            throw;
-        }
+        return await _context.Veterinarios.Include(c => c.User).ToListAsync();
     }
 
     public async Task<Veterinario?> GetByIdAsync(int id)
     {
-        try
-        {
-            var veterinario = await _context.Veterinarios
+        var veterinario = await _context.Veterinarios
             .Include(c => c.User).FirstOrDefaultAsync(m => m.Id == id);
-            if (veterinario is null)
-                throw new ArgumentNullException("Veterinario no encontrado");
-            return veterinario;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Hubo un problema al encontrar el veterinario por su id:{ex.Message}");
-            throw;
-        }
+        if (veterinario is null)
+            throw new ArgumentNullException("Veterinario no encontrado");
+        return veterinario;
     }
 
     public async Task<Veterinario?> GetByUserIdAsync(int userId)
     {
-        try
-        {
-            var veterinario = await _context.Veterinarios
+        var veterinario = await _context.Veterinarios
             .Include(c => c.User).FirstOrDefaultAsync(m => m.UserId == userId);
-            if (veterinario is null)
-                throw new ArgumentNullException("Veterinario no encontrado");
-            return veterinario;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Hubo un problema al encontrar el veterinario por el id del usuario:{ex.Message}");
-            throw;
-        }
+        if (veterinario is null)
+            throw new ArgumentNullException("Veterinario no encontrado");
+        return veterinario;
     }
 
     public async Task UpdateAsync(Veterinario veterinario)
     {
-        try
-        {
-            _context.Veterinarios.Update(veterinario);
-            await _context.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error al actualizar los datos del veterinario:${ex.Message}");
-            throw;
-        }
+        _context.Veterinarios.Update(veterinario);
+        await _context.SaveChangesAsync();
     }
 }

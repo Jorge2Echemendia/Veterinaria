@@ -1,110 +1,137 @@
 @page "/mascotas"
+@attribute [RequiresLogin]
 @inject IMascotaServiceApi MascotaService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Mascotas - Veterinaria</PageTitle>
+<PageTitle>Mascotas — VetCare</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
-    <MudText Typo="Typo.h4" Class="mb-4">Gestión de Mascotas</MudText>
+<PageHeader Eyebrow="Pacientes" Title="Mascotas"
+            Subtitle="Consulta y administra los pacientes registrados en la clínica.">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Rounded.Add" OnClick="NuevaMascota">
+            Nueva mascota
+        </MudButton>
+    </Actions>
+</PageHeader>
 
-    <MudPaper Elevation="2" Class="pa-4 mb-4">
-        <MudGrid>
-            <MudItem xs="12" sm="8">
-                <MudTextField @bind-Value="searchText" 
-                              Placeholder="Buscar mascotas..." 
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Search"
-                              Immediate="true"
-                              Debounce="300"
-                              OnDebounceIntervalChanged="OnSearchChanged" />
-            </MudItem>
-            <MudItem xs="12" sm="4" Class="d-flex justify-end">
-                <MudButton Variant="Variant.Filled" 
-                           Color="Color.Primary" 
-                           StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="NuevaMascota">
-                    Nueva Mascota
-                </MudButton>
-            </MudItem>
-        </MudGrid>
-    </MudPaper>
+<div class="surface-card card-pad mb-4">
+    <div class="d-flex flex-wrap align-center gap-3" style="gap:12px;">
+        <MudTextField @bind-Value="searchText"
+                      @bind-Value:after="ApplyFilter"
+                      Placeholder="Buscar por nombre, raza, especie o cliente…"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Rounded.Search"
+                      Immediate="true"
+                      DebounceInterval="250"
+                      Class="flex-grow-1"
+                      Margin="Margin.Dense"
+                      Variant="Variant.Outlined" />
+        <span class="pill soft-violet">@filteredMascotas.Count de @mascotas.Count pacientes</span>
+    </div>
+</div>
 
-    @if (isLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
-    }
-
-    <MudPaper Elevation="2" Class="pa-2">
-        <MudDataGrid T="MascotaDto" 
-                     Items="@filteredMascotas" 
-                     Sortable="true" 
-                     Hover="true" 
-                     Striped="true"
-                     RowsPerPage="10">
+@if (isLoading)
+{
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    </div>
+}
+else
+{
+    <div class="surface-card" style="padding: 4px 8px 8px;">
+        <MudDataGrid T="MascotaDto"
+                     Items="@filteredMascotas"
+                     Sortable="true"
+                     Hover="true"
+                     Dense="false"
+                     RowsPerPage="10"
+                     Elevation="0"
+                     Class="bg-transparent">
             <Columns>
-                <PropertyColumn Property="x => x.Id" Title="ID" />
-                <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
-                <PropertyColumn Property="x => x.Raza" Title="Raza" />
+                <PropertyColumn Property="x => x.Nombre" Title="Paciente">
+                    <CellTemplate>
+                        <div class="d-flex align-center" style="gap:12px;">
+                            <PetAvatar Nombre="@context.Item.Nombre" Seed="@context.Item.Id" />
+                            <div>
+                                <div class="text-strong" style="font-weight:600; font-size:.9rem;">@context.Item.Nombre</div>
+                                <div class="faint" style="font-size:.74rem;">#@context.Item.Id</div>
+                            </div>
+                        </div>
+                    </CellTemplate>
+                </PropertyColumn>
                 <PropertyColumn Property="x => x.EspecieNombre" Title="Especie" />
+                <PropertyColumn Property="x => x.Raza" Title="Raza" />
                 <PropertyColumn Property="x => x.Edad" Title="Edad">
                     <CellTemplate>
-                        @context.Item.Edad años
+                        <span class="muted">@context.Item.Edad años</span>
                     </CellTemplate>
                 </PropertyColumn>
                 <PropertyColumn Property="x => x.Peso" Title="Peso">
                     <CellTemplate>
-                        @context.Item.Peso kg
+                        <span class="muted">@context.Item.Peso kg</span>
                     </CellTemplate>
                 </PropertyColumn>
-                <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+                <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente">
+                    <CellTemplate>
+                        <span class="muted">@context.Item.ClienteNombre</span>
+                    </CellTemplate>
+                </PropertyColumn>
                 <TemplateColumn Title="Acciones" Sortable="false">
                     <CellTemplate>
                         <MudStack Row="true" Spacing="1">
-                             <MudIconButton Icon="@Icons.Material.Filled.Edit" 
-                                           Color="Color.Primary" 
-                                           Size="Size.Small"
-                                           OnClick="@(() => EditarMascota(context.Item))" />
-                             <MudIconButton Icon="@Icons.Material.Filled.MedicalServices" 
-                                           Color="Color.Info" 
-                                           Size="Size.Small"
-                                           Title="Ver historial médico"
-                                           OnClick="@(() => Navigation.NavigateTo($"/historial/{context.Item.Id}"))" />
-                             <MudIconButton Icon="@Icons.Material.Filled.Vaccines" 
-                                           Color="Color.Tertiary" 
-                                           Size="Size.Small"
-                                           Title="Vacunas"
-                                           OnClick="@(() => Navigation.NavigateTo($"/mascotas/{context.Item.Id}/vacunas"))" />
-                             <MudIconButton Icon="@Icons.Material.Filled.MonitorWeight" 
-                                           Color="Color.Warning" 
-                                           Size="Size.Small"
-                                           Title="Historial de peso"
-                                           OnClick="@(() => Navigation.NavigateTo($"/mascotas/{context.Item.Id}/peso"))" />
-                             <MudIconButton Icon="@Icons.Material.Filled.Delete" 
-                                           Color="Color.Error" 
-                                           Size="Size.Small"
-                                           OnClick="@(() => ConfirmarEliminar(context.Item))" />
-                         </MudStack>
+                            <MudTooltip Text="Editar">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small"
+                                               OnClick="@(() => EditarMascota(context.Item))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Historial médico">
+                                <MudIconButton Icon="@Icons.Material.Rounded.MedicalServices" Size="Size.Small"
+                                               OnClick="@(() => Navigation.NavigateTo($"/historial/{context.Item.Id}"))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Vacunas">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Vaccines" Size="Size.Small"
+                                               OnClick="@(() => Navigation.NavigateTo($"/mascotas/{context.Item.Id}/vacunas"))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Peso">
+                                <MudIconButton Icon="@Icons.Material.Rounded.MonitorWeight" Size="Size.Small"
+                                               OnClick="@(() => Navigation.NavigateTo($"/mascotas/{context.Item.Id}/peso"))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Eliminar">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small"
+                                               OnClick="@(() => ConfirmarEliminar(context.Item))" />
+                            </MudTooltip>
+                        </MudStack>
                     </CellTemplate>
                 </TemplateColumn>
             </Columns>
             <NoRecordsContent>
-                <MudText>No se encontraron mascotas</MudText>
+                <EmptyState Icon="@Icons.Material.Rounded.Pets" Tone="violet"
+                            Title="Sin resultados"
+                            Text="No hay mascotas que coincidan con tu búsqueda." />
             </NoRecordsContent>
             <LoadingContent>
-                <MudText>Cargando...</MudText>
+                <MudText Class="pa-6 muted">Cargando pacientes…</MudText>
             </LoadingContent>
             <PagerContent>
-                <MudDataGridPagination T="MascotaDto" />
+                <MudDataGridPager T="MascotaDto"
+                                  RowsPerPageString="Filas por página"
+                                  InfoFormat="{first_item}-{last_item} de {all_items}" />
             </PagerContent>
         </MudDataGrid>
-    </MudPaper>
-</MudContainer>
+    </div>
+}
 
 <MudDialog @bind-IsOpen="showDeleteDialog" MaxWidth="MaxWidth.Small" FullWidth="true">
     <DialogContent>
-        <MudText>¿Estás seguro de eliminar la mascota <strong>@mascotaAEliminar?.Nombre</strong>?</MudText>
-        <MudText Color="Color.Error" Class="mt-2">Esta acción no se puede deshacer.</MudText>
+        <div class="d-flex align-center mb-4" style="gap:12px;">
+            <span class="icon-tile tone-rose"><MudIcon Icon="@Icons.Material.Rounded.Delete" /></span>
+            <div>
+                <h3 class="card-title">Eliminar mascota</h3>
+                <p class="card-sub">Esta acción no se puede deshacer.</p>
+            </div>
+        </div>
+        <MudText>¿Seguro que quieres eliminar a <strong>@mascotaAEliminar?.Nombre</strong>?</MudText>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="CancelDelete">Cancelar</MudButton>
@@ -149,32 +176,20 @@
         if (string.IsNullOrWhiteSpace(searchText))
         {
             filteredMascotas = mascotas;
+            return;
         }
-        else
-        {
-            filteredMascotas = mascotas.Where(m =>
-                m.Nombre.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                m.Raza.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                m.EspecieNombre.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-                m.ClienteNombre.Contains(searchText, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
-        }
+
+        filteredMascotas = mascotas.Where(m =>
+            (m.Nombre?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (m.Raza?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (m.EspecieNombre?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (m.ClienteNombre?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false)
+        ).ToList();
     }
 
-    private async Task OnSearchChanged()
-    {
-        ApplyFilter();
-    }
+    private void NuevaMascota() => Navigation.NavigateTo("/mascotas/new");
 
-    private void NuevaMascota()
-    {
-        Navigation.NavigateTo("/mascotas/new");
-    }
-
-    private void EditarMascota(MascotaDto mascota)
-    {
-        Navigation.NavigateTo($"/mascotas/new/{mascota.Id}");
-    }
+    private void EditarMascota(MascotaDto mascota) => Navigation.NavigateTo($"/mascotas/new/{mascota.Id}");
 
     private void ConfirmarEliminar(MascotaDto mascota)
     {

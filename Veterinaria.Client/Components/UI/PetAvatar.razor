@@ -1,0 +1,22 @@
+@* Avatar con iniciales y gradiente estable según el id *@
+
+<span class="pet-avatar v@(Variant)" title="@Nombre">@Iniciales</span>
+
+@code {
+    [Parameter] public string? Nombre { get; set; }
+    [Parameter] public int Seed { get; set; }
+
+    private int Variant => Seed <= 0 ? 1 : (Seed % 5) + 1;
+
+    private string Iniciales
+    {
+        get
+        {
+            var nombre = Nombre?.Trim();
+            if (string.IsNullOrEmpty(nombre))
+                return "??";
+
+            return nombre[..Math.Min(2, nombre.Length)].ToUpperInvariant();
+        }
+    }
+}

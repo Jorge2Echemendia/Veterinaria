@@ -52,7 +52,7 @@
                         entity.HasIndex(c => c.Telefono);
 
                         entity.Property(c => c.Telefono)
-                              .HasMaxLength(8);
+                              .HasMaxLength(20);
 
                         entity.Property(c => c.FechaRegistro)
                               .HasDefaultValueSql("CURRENT_TIMESTAMP");

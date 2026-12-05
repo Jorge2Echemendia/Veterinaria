@@ -1,71 +1,201 @@
 @page "/dashboard"
+@attribute [RequiresLogin]
+@using System.Globalization
 @inject IDashboardServiceApi DashboardService
+@inject IAuthServiceApi AuthService
 @inject NavigationManager Navigation
 
-<MudContainer>
-    <MudText Typo="Typo.h4" Class="mb-4">Mi Panel</MudText>
+<PageTitle>Mi panel — VetCare</PageTitle>
 
-    @if (dashboard == null)
-    {
-        <MudProgressLinear Indeterminate="true" />
-    }
-    else
-    {
-        <MudGrid>
-            <MudItem xs="12" sm="6" md="3">
-                <MudCard Class="pa-4 text-center">
-                    <MudText Typo="Typo.h3">@dashboard.MascotasCount</MudText>
-                    <MudText Typo="Typo.body2">Mascotas</MudText>
-                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/mascotas"))">Ver</MudButton>
-                </MudCard>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="3">
-                <MudCard Class="pa-4 text-center">
-                    <MudText Typo="Typo.h3">@dashboard.ProximasCitasCount</MudText>
-                    <MudText Typo="Typo.body2">Próximas Citas</MudText>
-                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/citas"))">Ver</MudButton>
-                </MudCard>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="3">
-                <MudCard Class="pa-4 text-center">
-                    <MudText Typo="Typo.h3">@dashboard.ConsultasRecientesCount</MudText>
-                    <MudText Typo="Typo.body2">Consultas</MudText>
-                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/consultas"))">Ver</MudButton>
-                </MudCard>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="3">
-                <MudCard Class="pa-4 text-center">
-                    <MudText Typo="Typo.h3">@dashboard.MensajesNoLeidosCount</MudText>
-                    <MudText Typo="Typo.body2">Mensajes</MudText>
-                    <MudButton Variant="Variant.Text" OnClick="@(() => Navigation.NavigateTo("/mensajes"))">Ver</MudButton>
-                </MudCard>
-            </MudItem>
-        </MudGrid>
+<PageHeader Eyebrow="Panel del cliente"
+            Title="@($"Hola, {nombre}")"
+            Subtitle="@Hoy">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Rounded.Add" Href="/citas/nueva">
+            Solicitar cita
+        </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                   StartIcon="@Icons.Material.Rounded.Pets" Href="/mascotas">
+            Mis mascotas
+        </MudButton>
+    </Actions>
+</PageHeader>
 
-        @if (dashboard.ProximasCitas?.Any() == true)
-        {
-            <MudText Typo="Typo.h5" Class="mt-4 mb-2">Próximas Citas</MudText>
-            <MudTable Items="@dashboard.ProximasCitas" Dense="true" Hover="true">
-                <HeaderContent>
-                    <MudTh>Mascota</MudTh>
-                    <MudTh>Fecha</MudTh>
-                    <MudTh>Horario</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd>@context.MascotaNombre</MudTd>
-                    <MudTd>@context.FechaSolicitada.ToString("dd/MM/yyyy")</MudTd>
-                    <MudTd>@context.HoraInicio.ToString(@"hh\:mm")</MudTd>
-                </RowTemplate>
-            </MudTable>
-        }
-    }
-</MudContainer>
+@if (dashboard == null && cargando)
+{
+    <div class="surface-card card-pad">
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <p class="page-sub mt-4">Cargando tu resumen…</p>
+    </div>
+}
+else if (dashboard == null)
+{
+    <div class="surface-card card-pad">
+        <EmptyState Icon="@Icons.Material.Rounded.CloudOff" Tone="amber"
+                    Title="No pudimos cargar tu resumen"
+                    Text="Este panel es para clientes con mascotas registradas. Si crees que es un error, vuelve a intentarlo o revisa tu perfil.">
+            <Actions>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                           OnClick="Recargar">Reintentar</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                           Href="/perfil">Ir a mi perfil</MudButton>
+            </Actions>
+        </EmptyState>
+    </div>
+}
+else
+{
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="6" lg="3">
+            <StatCard Icon="@Icons.Material.Rounded.Pets" Tone="violet" Label="Mascotas registradas"
+                      Value="@dashboard.MascotasCount.ToString()" Href="/mascotas" LinkText="Ver mascotas" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="3">
+            <StatCard Icon="@Icons.Material.Rounded.EventAvailable" Tone="emerald" Label="Próximas citas"
+                      Value="@dashboard.ProximasCitasCount.ToString()" Href="/citas" LinkText="Ver agenda" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="3">
+            <StatCard Icon="@Icons.Material.Rounded.MedicalServices" Tone="cyan" Label="Consultas registradas"
+                      Value="@dashboard.ConsultasRecientesCount.ToString()" Href="/consultas" LinkText="Ver consultas" />
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="3">
+            <StatCard Icon="@Icons.Material.Rounded.Mail" Tone="amber" Label="Mensajes"
+                      Value="@dashboard.MensajesNoLeidosCount.ToString()" Href="/mensajes" LinkText="Ir a mensajes" />
+        </MudItem>
+
+        <MudItem xs="12" lg="7">
+            <div class="surface-card card-pad h-100">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title">Próximas citas</h2>
+                        <p class="card-sub">Citas confirmadas con tu veterinario</p>
+                    </div>
+                    <a class="pill soft-violet" href="/citas">Ver todas</a>
+                </div>
+
+                @if (dashboard.ProximasCitas?.Any() == true)
+                {
+                    @foreach (var cita in dashboard.ProximasCitas)
+                    {
+                        <div class="list-row">
+                            <div class="date-block">
+                                <span class="d">@cita.FechaSolicitada.Day</span>
+                                <span class="m">@cita.FechaSolicitada.ToString("MMM", new CultureInfo("es-ES"))</span>
+                            </div>
+                            <div class="grow">
+                                <p class="title">@cita.MascotaNombre</p>
+                                <p class="meta">
+                                    @cita.FechaSolicitada.ToString("dddd", new CultureInfo("es-ES"))
+                                    · @cita.HoraInicio.ToString(@"hh\:mm") – @cita.HoraFin.ToString(@"hh\:mm")
+                                </p>
+                            </div>
+                            <StatusChip Estado="@cita.Estado" />
+                        </div>
+                    }
+                }
+                else
+                {
+                    <EmptyState Icon="@Icons.Material.Rounded.EventBusy" Tone="violet"
+                                Title="Sin citas próximas"
+                                Text="Cuando solicites una cita y tu veterinario la confirme, aparecerá aquí.">
+                        <Actions>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                       Href="/citas/nueva">Solicitar cita</MudButton>
+                        </Actions>
+                    </EmptyState>
+                }
+            </div>
+        </MudItem>
+
+        <MudItem xs="12" lg="5">
+            <div class="surface-card card-pad h-100">
+                <div class="card-head">
+                    <div>
+                        <h2 class="card-title">Acciones rápidas</h2>
+                        <p class="card-sub">Atajos a lo más usado</p>
+                    </div>
+                </div>
+
+                <div class="quick-grid">
+                    <a class="quick-tile" href="/citas/nueva">
+                        <span class="icon-tile tone-emerald"><MudIcon Icon="@Icons.Material.Rounded.CalendarMonth" /></span>
+                        Agendar cita
+                    </a>
+                    <a class="quick-tile" href="/mascotas">
+                        <span class="icon-tile tone-violet"><MudIcon Icon="@Icons.Material.Rounded.Pets" /></span>
+                        Mis mascotas
+                    </a>
+                    <a class="quick-tile" href="/consultas">
+                        <span class="icon-tile tone-cyan"><MudIcon Icon="@Icons.Material.Rounded.MedicalServices" /></span>
+                        Consultas
+                    </a>
+                    <a class="quick-tile" href="/veterinarios">
+                        <span class="icon-tile tone-amber"><MudIcon Icon="@Icons.Material.Rounded.Groups" /></span>
+                        Veterinarios
+                    </a>
+                </div>
+
+                @if (dashboard.Mascotas?.Any() == true)
+                {
+                    <div class="divider-soft"></div>
+                    <div class="card-head" style="margin-bottom:8px;">
+                        <div>
+                            <h2 class="card-title" style="font-size:.92rem;">Tus mascotas</h2>
+                        </div>
+                    </div>
+                    @foreach (var m in dashboard.Mascotas.Take(3))
+                    {
+                        <div class="list-row" style="padding:10px 0;">
+                            <PetAvatar Nombre="@m.Nombre" Seed="@m.Id" />
+                            <div class="grow">
+                                <p class="title">@m.Nombre</p>
+                                <p class="meta">@m.EspecieNombre · @m.Raza</p>
+                            </div>
+                            <MudIconButton Icon="@Icons.Material.Rounded.ChevronRight" Size="Size.Small"
+                                           Href="@($"/mascotas/new/{m.Id}")" />
+                        </div>
+                    }
+                }
+            </div>
+        </MudItem>
+    </MudGrid>
+}
 
 @code {
     private DashboardClienteDto? dashboard;
+    private string nombre = "de nuevo";
+    private bool cargando = true;
+
+    private string Hoy
+    {
+        get
+        {
+            var texto = DateTime.Now.ToString("dddd, d 'de' MMMM 'de' yyyy", new CultureInfo("es-ES"));
+            return char.ToUpper(texto[0], new CultureInfo("es-ES")) + texto[1..];
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        var user = await AuthService.GetCurrentUserAsync();
+        if (!string.IsNullOrWhiteSpace(user?.Nombre))
+            nombre = user!.Nombre;
+
+        await CargarAsync();
+    }
+
+    private async Task Recargar()
+    {
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        cargando = true;
+        StateHasChanged();
+
         dashboard = await DashboardService.GetDashboardClienteAsync();
+        cargando = false;
     }
 }

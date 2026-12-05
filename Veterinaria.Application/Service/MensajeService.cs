@@ -5,6 +5,7 @@ using Veterinaria.Application.Interface;
 using Veterinaria.Domain.Entities;
 using Veterinaria.Domain.Enums;
 using Veterinaria.Domain.Interface;
+using Veterinaria.Domain.Repositories;
 
 namespace Veterinaria.Application.Services;
 
@@ -12,14 +13,16 @@ public class MensajeService : IMensajeService
 {
     private readonly IMensajeInterface _mensajeRepository;
     private readonly INotificacionInterface _notificacionRepository;
+    private readonly IVeterinarioInterface _veterinarioRepository;
     private readonly IMapper _mapper;
     private readonly ILogger<MensajeService> _logger;
 
     public MensajeService(IMensajeInterface mensajeRepository, INotificacionInterface notificacionRepository,
-        IMapper mapper, ILogger<MensajeService> logger)
+        IVeterinarioInterface veterinarioRepository, IMapper mapper, ILogger<MensajeService> logger)
     {
         _mensajeRepository = mensajeRepository;
         _notificacionRepository = notificacionRepository;
+        _veterinarioRepository = veterinarioRepository;
         _mapper = mapper;
         _logger = logger;
     }
@@ -44,11 +47,20 @@ public class MensajeService : IMensajeService
 
     public async Task<MensajeDto> EnviarAsync(EnviarMensajeRequest request, int remitenteId)
     {
+        // El destinatario debe ser un veterinario real: evita mensajes entre clientes
+        // y garantiza que el VeterinarioId guardado corresponde al destinatario.
+        var veterinario = await _veterinarioRepository.GetByUserIdAsync(request.DestinatarioId);
+        if (veterinario == null)
+            throw new ArgumentException("El destinatario no es un veterinario.");
+
+        if (request.VeterinarioId != 0 && request.VeterinarioId != veterinario.Id)
+            throw new ArgumentException("El veterinario indicado no coincide con el destinatario.");
+
         var mensaje = new Mensaje
         {
             RemitenteId = remitenteId,
             DestinatarioId = request.DestinatarioId,
-            VeterinarioId = request.VeterinarioId,
+            VeterinarioId = veterinario.Id,
             TipoConsulta = request.TipoConsulta,
             MensajeTexto = request.MensajeTexto,
             FechaEnvio = DateTime.UtcNow,
@@ -77,6 +89,10 @@ public class MensajeService : IMensajeService
         var mensaje = await _mensajeRepository.GetByIdAsync(id);
         if (mensaje == null)
             throw new KeyNotFoundException($"Mensaje con ID {id} no encontrado");
+
+        // Solo el veterinario al que se dirigió la consulta puede responderla.
+        if (mensaje.DestinatarioId != veterinarioUserId)
+            throw new UnauthorizedAccessException("No tienes permiso para responder este mensaje.");
 
         mensaje.Respuesta = respuesta;
         mensaje.FechaRespuesta = DateTime.UtcNow;
