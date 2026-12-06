@@ -87,6 +87,8 @@ En **Compute → Instances → Create instance**:
 
 Si la región no tiene capacidad ARM, prueba otra región o reintenta más tarde.
 
+> Si la IP pública es efímera, resérvala en Oracle o actualiza DuckDNS cada vez que cambie; de lo contrario el certificado y el dominio dejarán de funcionar.
+
 ### Abrir los puertos
 
 **En la VCN:** agrega reglas de entrada para `0.0.0.0/0` en TCP `80` y `443`.
@@ -166,7 +168,7 @@ docker compose ps
 docker compose logs -f caddy
 ```
 
-La primera vez Caddy tarda unos segundos en emitir el certificado. Cuando termine, la aplicación queda disponible en:
+La primera compilación puede tardar varios minutos (restore de NuGet y dos imágenes). La primera vez Caddy tarda unos segundos en emitir el certificado; si el DNS aún no ha propagado, reintenta solo. Cuando termine, la aplicación queda disponible en:
 
 ```text
 https://TU-SUBDOMINIO.duckdns.org
