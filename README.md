@@ -169,6 +169,18 @@ dotnet run --project Veterinaria.Client
 
 ---
 
+## ☁️ Despliegue
+
+La versión pública corre en una VM **Oracle Cloud Always Free**, con PostgreSQL en **Neon** y TLS automático mediante **Caddy**. La API y el cliente se comunican por la red interna de Docker; solo el proxy publica los puertos 80 y 443.
+
+```text
+Navegador ──HTTPS/WSS──▶ Caddy ──▶ Blazor Server ──HTTP/SignalR──▶ API ──▶ Neon
+```
+
+Los pasos completos (Neon, DuckDNS, firewall de Oracle, Docker, variables de entorno, migraciones y monitorización) están en **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+
+---
+
 ## 🗃️ Modelo de datos
 
 `User` · `Cliente` · `Veterinario` · `Mascota` · `Especie` · `Cita` · `Consulta` · `TipoConsulta` · `HistorialMedico` · `Vacuna` · `PesoHistorial` · `Medicamento` · `Mensaje` · `Notificacion`

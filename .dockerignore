@@ -1,0 +1,16 @@
+**/bin
+**/obj
+**/keys
+.git
+.gitignore
+.github
+.vs
+.vscode
+docs
+README.md
+*.md
+.env
+.env.*
+!.env.example
+docker-compose.yml
+Caddyfile

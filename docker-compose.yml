@@ -1,0 +1,81 @@
+name: vetcare
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Veterinaria.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: ${DB_CONNECTION:?Define DB_CONNECTION en .env}
+      Jwt__Key: ${JWT_KEY:?Define JWT_KEY en .env}
+      Jwt__Issuer: ${JWT_ISSUER:-VeterinariaAPI}
+      Jwt__Audience: ${JWT_AUDIENCE:-VeterinariaClient}
+      Jwt__ExpireHours: ${JWT_EXPIRE_HOURS:-2}
+      ImageKit__PrivateKey: ${IMAGEKIT_PRIVATE_KEY:?Define IMAGEKIT_PRIVATE_KEY en .env}
+      ImageKit__UrlEndpoint: ${IMAGEKIT_URL_ENDPOINT:-https://ik.imagekit.io/vypsvs82z}
+    expose:
+      - "8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    networks:
+      - vetcare
+
+  client:
+    build:
+      context: .
+      dockerfile: Veterinaria.Client/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      AllowedHosts: "${DOMAIN};localhost;127.0.0.1"
+      ApiBaseUrl: http://api:8080
+      HubUrl: http://api:8080/hubs/notificaciones
+      DataProtection__KeysPath: /app/keys
+    volumes:
+      - dp_keys:/app/keys
+    expose:
+      - "8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    networks:
+      - vetcare
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Define DOMAIN en .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Define ACME_EMAIL en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      client:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - vetcare
+
+networks:
+  vetcare:
+
+volumes:
+  dp_keys:
+  caddy_data:
+  caddy_config:

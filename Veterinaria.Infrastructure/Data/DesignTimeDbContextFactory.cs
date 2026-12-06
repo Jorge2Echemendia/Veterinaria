@@ -18,11 +18,21 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Applicatio
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Microsoft", "UserSecrets", "veterinaria-api-desarrollo", "secrets.json");
 
+        // Permite migrar en servidores sin User Secrets:
+        // ConnectionStrings__DefaultConnection="Host=...;Database=...;..."
+        var envConnection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        var overrides = new Dictionary<string, string?>();
+        if (!string.IsNullOrWhiteSpace(envConnection))
+        {
+            overrides["ConnectionStrings:DefaultConnection"] = envConnection;
+        }
+
         var configuration = new ConfigurationBuilder()
             .SetBasePath(basePath)
             .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
             .AddJsonFile($"appsettings.Development.json", optional: true)
             .AddJsonFile(userSecretsPath, optional: true, reloadOnChange: false)
+            .AddInMemoryCollection(overrides)
             .Build();
 
         // 3. Obtener la cadena de conexión por nombre

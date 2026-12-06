@@ -13,7 +13,9 @@ public class NotificationSignalRService : IAsyncDisposable
 
     public NotificationSignalRService(IConfiguration configuration, ILogger<NotificationSignalRService> logger)
     {
-        _hubUrl = "https://localhost:5237/hubs/notificaciones";
+        var apiBaseUrl = configuration["ApiBaseUrl"] ?? "https://localhost:5237";
+        _hubUrl = configuration["HubUrl"]
+            ?? $"{apiBaseUrl.TrimEnd('/')}/hubs/notificaciones";
         _logger = logger;
     }
 

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using MudBlazor.Services;
 using System.Globalization;
 using Veterinaria.Client;
@@ -13,17 +15,53 @@ var culture = new CultureInfo("es-DO");
 CultureInfo.DefaultThreadCurrentCulture = culture;
 CultureInfo.DefaultThreadCurrentUICulture = culture;
 
-builder.WebHost.UseStaticWebAssets();
-builder.WebHost.UseUrls("https://localhost:5000");
+if (builder.Environment.IsDevelopment())
+{
+    // Necesario para servir los assets de MudBlazor durante el desarrollo.
+    builder.WebHost.UseStaticWebAssets();
+}
 
-builder.Services.AddScoped<HttpClient>(sp =>
+// La API se consume desde el servidor Blazor, no desde el navegador.
+// En desarrollo apunta a localhost; en producción, a la red interna de Docker.
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"];
+if (string.IsNullOrWhiteSpace(apiBaseUrl))
+{
+    if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "Falta la configuración ApiBaseUrl (por ejemplo, http://api:8080).");
+    }
+
+    apiBaseUrl = "https://localhost:5237";
+}
+
+builder.Services.AddScoped(_ =>
 {
     var client = new HttpClient
     {
-        BaseAddress = new Uri("https://localhost:5237")
+        BaseAddress = new Uri(apiBaseUrl)
     };
     client.DefaultRequestHeaders.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
     return client;
+});
+
+// Las claves de Data Protection cifran las cookies y los circuitos de Blazor Server.
+// En producción se guardan en un volumen para sobrevivir a reinicios y despliegues.
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+{
+    Directory.CreateDirectory(keysPath);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
+        .SetApplicationName("VetCare");
+}
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.ForwardLimit = 2;
 });
 
 builder.Services.AddScoped<IMascotaServiceApi, MascotaService>();
@@ -50,6 +88,8 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -61,5 +101,8 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+// Comprobación de salud para Docker y para el monitor de disponibilidad.
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();

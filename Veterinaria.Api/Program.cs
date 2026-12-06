@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Veterinaria.Domain.Interface;
 using Veterinaria.Infrastructure.Security;
 using Veterinaria.Application.Interfaces;
@@ -46,18 +47,37 @@ builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
-// 2. Configuración de CORS (hacerlo primero)
+// 2. Configuración de CORS
+// En producción el navegador no llama a la API directamente: el cliente Blazor
+// (servidor) consume la API por la red interna de Docker. Aun así, los orígenes
+// se leen de configuración para poder ajustarlos sin recompilar.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+if (allowedOrigins is null || allowedOrigins.Length == 0)
+{
+    allowedOrigins = new[]
+    {
+        "https://localhost:5001",
+        "https://localhost:5000",
+        "https://localhost:5126"
+    };
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient",
-        policy =>
-        {
-            // Añade los puertos donde corre tu cliente Blazor
-            policy.WithOrigins("https://localhost:5001", "https://localhost:5000", "https://localhost:5126")
-                  .AllowAnyHeader()
-                  .AllowAnyMethod()
-                  .AllowCredentials(); // Importante si usas autenticación
-        });
+        policy => policy.WithOrigins(allowedOrigins)
+                        .AllowAnyHeader()
+                        .AllowAnyMethod()
+                        .AllowCredentials());
+});
+
+// 2.1. Forwarded headers: la API está detrás de un proxy (Caddy) delante del cliente.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.ForwardLimit = 2;
 });
 
 builder.Services.AddAuthentication(options =>
@@ -156,6 +176,9 @@ var app = builder.Build();
 
 // Configuración del Pipeline HTTP
 
+// 0. Respetar el esquema/host originales cuando hay un proxy delante.
+app.UseForwardedHeaders();
+
 // 1. Swagger solo en desarrollo
 if (app.Environment.IsDevelopment())
 {
@@ -168,7 +191,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // 2. Middlewares esenciales
-app.UseHttpsRedirection();
+// Sin UseHttpsRedirection: en producción el TLS lo termina Caddy y el tráfico
+// interno entre contenedores viaja por HTTP.
 app.UseCors("AllowBlazorClient"); // Asegúrate que esté antes de UseAuthorization
 app.UseAuthentication();
 app.UseAuthorization();
@@ -177,7 +201,34 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<NotificationHub>("/hubs/notificaciones");
 
-// 4. Endpoint de ejemplo (puedes eliminarlo después)
+// 4. Endpoints de salud.
+// /health solo comprueba que el proceso responde (lo usa Docker).
+// /ready además verifica la conexión con PostgreSQL.
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+app.MapGet("/ready", async (ApplicationDbContext db, CancellationToken cancellationToken) =>
+{
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+    timeout.CancelAfter(TimeSpan.FromSeconds(5));
+
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync(timeout.Token);
+        return canConnect
+            ? Results.Ok(new { status = "ready", database = "up" })
+            : Results.Json(
+                new { status = "not-ready", database = "down" },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch
+    {
+        return Results.Json(
+            new { status = "not-ready", database = "down" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
+// 5. Endpoint de ejemplo (puedes eliminarlo después)
 app.MapGet("/api/test", () => "API funcionando correctamente");
 
 app.Run();

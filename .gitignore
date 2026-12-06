@@ -482,3 +482,8 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Despliegue local
+keys/
+.env.*
+!.env.example
