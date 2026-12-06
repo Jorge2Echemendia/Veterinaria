@@ -42,7 +42,8 @@ Solo Caddy publica puertos. La API y el cliente quedan en la red interna de Dock
 2. En **Connect** copia dos cadenas:
    - **Directa** (`ep-...` sin `-pooler`): solo para migraciones.
    - **Pooled** (`ep-...-pooler`): para la aplicación en ejecución.
-3. Aplica las migraciones **desde tu máquina de desarrollo**, usando el endpoint directo:
+3. Usa el formato **`Host=...;Port=...;Database=...;Username=...;Password=...`**. Npgsql no acepta el formato `postgresql://...` que muestra la pestaña de psql; cambia a la pestaña **.NET** o convierte la cadena.
+4. Aplica las migraciones **desde tu máquina de desarrollo**, usando el endpoint directo:
 
 ```bash
 dotnet ef database update \
@@ -79,7 +80,7 @@ Debe devolver la IP de la VM. Caddy necesita que el DNS ya apunte allí para emi
 En **Compute → Instances → Create instance**:
 
 - **Image:** Ubuntu 24.04 (o la LTS disponible).
-- **Shape:** Ampere A1 (`VM.Standard.A1.Flex`), 1 OCPU y 6 GB es suficiente; puedes usar hasta 4 OCPU / 24 GB dentro de Always Free.
+- **Shape:** Ampere A1 (`VM.Standard.A1.Flex`), 1 OCPU y 6 GB es suficiente; si hay capacidad, 2 OCPU y 12 GB aceleran las compilaciones. Always Free permite hasta 4 OCPU / 24 GB.
 - **Boot volume:** 50 GB (el free tier incluye 200 GB).
 - **Networking:** asigna una IPv4 pública.
 - Descarga o selecciona la clave SSH.
@@ -95,7 +96,8 @@ Si la región no tiene capacidad ARM, prueba otra región o reintenta más tarde
 ```bash
 sudo iptables -I INPUT -p tcp --dport 80 -j ACCEPT
 sudo iptables -I INPUT -p tcp --dport 443 -j ACCEPT
-sudo apt-get update && sudo apt-get install -y iptables-persistent
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent
 sudo netfilter-persistent save
 ```
 
